@@ -193,6 +193,7 @@ function AppContent({ onLogout }) {
   const [monthRows, setMonthRows] = useState([]);
 
   const [workerModal, setWorkerModal] = useState(null);
+  const [workerEditMode, setWorkerEditMode] = useState(false);
   const [toast, setToast] = useState('');
   const [darkMode, setDarkMode] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -719,16 +720,24 @@ function AppContent({ onLogout }) {
               path="/workers"
               element={
                 <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-                  <div className="flex items-center justify-between mb-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
                     <h2 className="text-lg font-bold">Manage Workers</h2>
-                    <button
-                      onClick={() =>
-                        setWorkerModal({ name: '', phone: '', rate: 600, role: 'Wall Painter' })
-                      }
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer"
-                    >
-                      <Plus className="w-4 h-4" /> Add New Worker
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => setWorkerEditMode((current) => !current)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-blue-200 bg-white hover:bg-blue-50 text-blue-700 text-sm font-semibold cursor-pointer"
+                      >
+                        <Edit3 className="w-4 h-4" /> {workerEditMode ? 'Done' : 'Edit'}
+                      </button>
+                      <button
+                        onClick={() =>
+                          setWorkerModal({ name: '', phone: '', rate: 600, role: 'Wall Painter' })
+                        }
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4" /> Add New Worker
+                      </button>
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -755,20 +764,22 @@ function AppContent({ onLogout }) {
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2 pt-2 border-t border-slate-200">
-                          <button
-                            onClick={() => setWorkerModal({ ...w })}
-                            className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold cursor-pointer"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" /> Edit
-                          </button>
-                          <button
-                            onClick={() => deleteWorker(w.id)}
-                            className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" /> Remove
-                          </button>
-                        </div>
+                        {workerEditMode && (
+                          <div className="flex items-center gap-2 pt-2 border-t border-slate-200">
+                            <button
+                              onClick={() => setWorkerModal({ ...w })}
+                              className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold cursor-pointer"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" /> Edit
+                            </button>
+                            <button
+                              onClick={() => deleteWorker(w.id)}
+                              className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" /> Remove
+                            </button>
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
