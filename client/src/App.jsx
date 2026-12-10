@@ -480,14 +480,6 @@ function AppContent({ onLogout }) {
             </div>
 
             <button
-              onClick={() =>
-                setWorkerModal({ name: '', phone: '', rate: 600, role: 'Wall Painter' })
-              }
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer"
-            >
-              <Plus className="w-4 h-4" /> Add Worker
-            </button>
-            <button
               onClick={handleLogout}
               className="hidden rounded-xl bg-white p-2 text-blue-600 transition hover:bg-blue-50 md:inline-flex"
               aria-label="Logout"
