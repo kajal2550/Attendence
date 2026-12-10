@@ -17,6 +17,12 @@ export default function Payments() {
   const [historyWorkerId, setHistoryWorkerId] = useState('');
   const [calculationPreview, setCalculationPreview] = useState(null);
   const [calculation, setCalculation] = useState(null);
+  const [editingValues, setEditingValues] = useState(false);
+  const [editableValues, setEditableValues] = useState({
+    total_days: '',
+    daily_rate: '',
+    deduction_amount: '',
+  });
   const [form, setForm] = useState({
     worker_id: '',
     start_date: todayISO(),
@@ -71,6 +77,7 @@ export default function Payments() {
     let active = true;
     setCalculation(null);
     setCalculationPreview(null);
+    setEditingValues(false);
     if (!form.worker_id || !form.start_date || !form.end_date || form.start_date > form.end_date) {
       setCalculating(false);
       return () => {
@@ -117,12 +124,63 @@ export default function Payments() {
     setCalculation(calculationPreview);
   };
 
+  const startEditingValues = () => {
+    if (!calculationPreview) return;
+    setError('');
+    setCalculation(null);
+    setEditableValues({
+      total_days: String(calculationPreview.total_days),
+      daily_rate: String(calculationPreview.daily_rate),
+      deduction_amount: String(calculationPreview.deduction_amount),
+    });
+    setEditingValues(true);
+  };
+
+  const applyEditedValues = () => {
+    const totalDays = Number(editableValues.total_days);
+    const dailyRate = Number(editableValues.daily_rate);
+    const deductionAmount = Number(editableValues.deduction_amount);
+    if (
+      editableValues.total_days === '' ||
+      editableValues.daily_rate === '' ||
+      editableValues.deduction_amount === '' ||
+      !Number.isFinite(totalDays) ||
+      totalDays < 0 ||
+      !Number.isInteger(totalDays * 2) ||
+      !Number.isInteger(dailyRate) ||
+      dailyRate < 0 ||
+      !Number.isInteger(deductionAmount) ||
+      deductionAmount < 0
+    ) {
+      setError('Present days 0.5 ke step mein aur rate/deduction poore rupees mein bharein.');
+      return;
+    }
+
+    const grossAmount = totalDays * dailyRate;
+    setCalculationPreview((current) => ({
+      ...current,
+      total_days: totalDays,
+      daily_rate: dailyRate,
+      deduction_amount: deductionAmount,
+      gross_amount: grossAmount,
+      payable_amount: grossAmount - deductionAmount,
+    }));
+    setCalculation(null);
+    setEditingValues(false);
+    setError('');
+  };
+
+  const cancelEditingValues = () => {
+    setEditingValues(false);
+    setError('');
+  };
+
   const savePayment = async (event) => {
     event.preventDefault();
     setError('');
     setNotice('');
     if (!canSavePayment) {
-      setError('Pehle salary calculate karein. Payment amount positive whole rupees me hona chahiye.');
+      setError('Pehle salary calculate karein.');
       return;
     }
 
@@ -148,6 +206,7 @@ export default function Payments() {
         end_date: todayISO(),
       }));
       setCalculation(null);
+      setEditingValues(false);
       setNotice('Payment record save ho gaya.');
       try {
         await loadData();
@@ -235,6 +294,7 @@ export default function Payments() {
                     setForm({ ...form, worker_id: event.target.value });
                     setCalculation(null);
                     setCalculationPreview(null);
+                    setEditingValues(false);
                   }}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 font-normal"
                 >
@@ -260,6 +320,7 @@ export default function Payments() {
                         setForm({ ...form, start_date: event.target.value });
                         setCalculation(null);
                         setCalculationPreview(null);
+                        setEditingValues(false);
                       }}
                       className="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 font-normal"
                     />
@@ -278,6 +339,7 @@ export default function Payments() {
                         setForm({ ...form, end_date: event.target.value });
                         setCalculation(null);
                         setCalculationPreview(null);
+                        setEditingValues(false);
                       }}
                       className="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 font-normal"
                     />
@@ -286,46 +348,122 @@ export default function Payments() {
               </div>
 
               <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-4 sm:col-span-2">
-                <h3 className="font-bold text-slate-800">Salary Calculator</h3>
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="font-bold text-slate-800">Salary Calculator</h3>
+                  {editingValues ? (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={applyEditedValues}
+                        className="rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-sm font-semibold text-emerald-700 hover:bg-emerald-50"
+                      >
+                        Apply
+                      </button>
+                      <button
+                        type="button"
+                        onClick={cancelEditingValues}
+                        className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={startEditingValues}
+                      disabled={!calculationPreview || calculating}
+                      className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Edit
+                    </button>
+                  )}
+                </div>
                 <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
                   <div className="min-w-[145px] rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-center shadow-sm">
                     <p className="text-xs font-semibold text-slate-500">Total Present Days</p>
-                    <p className="mt-1 font-extrabold text-slate-800">
-                      {calculationPreview
-                        ? `${calculationPreview.total_days} din`
-                        : calculating
-                          ? 'Loading...'
-                          : '—'}
-                    </p>
+                    {editingValues ? (
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.5"
+                        aria-label="Total present days"
+                        value={editableValues.total_days}
+                        onChange={(event) =>
+                          setEditableValues({ ...editableValues, total_days: event.target.value })
+                        }
+                        className="mt-1 w-full rounded-lg border border-slate-200 px-2 py-1 text-center font-extrabold"
+                      />
+                    ) : (
+                      <p className="mt-1 font-extrabold text-slate-800">
+                        {calculationPreview
+                          ? `${calculationPreview.total_days} din`
+                          : calculating
+                            ? 'Loading...'
+                            : '—'}
+                      </p>
+                    )}
                   </div>
                   <span className="text-xl font-bold text-slate-500" aria-hidden="true">×</span>
                   <div className="min-w-[145px] rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-center shadow-sm">
                     <p className="text-xs font-semibold text-slate-500">Per Day Rate</p>
-                    <p className="mt-1 font-extrabold text-slate-800">
-                      {calculationPreview
-                        ? formatINR(calculationPreview.daily_rate)
-                        : paymentWorker
-                          ? formatINR(paymentWorker.rate)
-                          : '—'}
-                    </p>
+                    {editingValues ? (
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        aria-label="Per day rate"
+                        value={editableValues.daily_rate}
+                        onChange={(event) =>
+                          setEditableValues({ ...editableValues, daily_rate: event.target.value })
+                        }
+                        className="mt-1 w-full rounded-lg border border-slate-200 px-2 py-1 text-center font-extrabold"
+                      />
+                    ) : (
+                      <p className="mt-1 font-extrabold text-slate-800">
+                        {calculationPreview
+                          ? formatINR(calculationPreview.daily_rate)
+                          : paymentWorker
+                            ? formatINR(paymentWorker.rate)
+                            : '—'}
+                      </p>
+                    )}
                   </div>
                   <span className="text-xl font-bold text-slate-500" aria-hidden="true">−</span>
                   <div className="min-w-[145px] rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-center shadow-sm">
                     <p className="text-xs font-semibold text-slate-500">Deduction</p>
-                    <p className="mt-1 font-extrabold text-rose-700">
-                      {calculationPreview
-                        ? formatINR(calculationPreview.deduction_amount)
-                        : calculating
-                          ? 'Loading...'
-                          : '—'}
-                    </p>
+                    {editingValues ? (
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        aria-label="Deduction amount"
+                        value={editableValues.deduction_amount}
+                        onChange={(event) =>
+                          setEditableValues({
+                            ...editableValues,
+                            deduction_amount: event.target.value,
+                          })
+                        }
+                        className="mt-1 w-full rounded-lg border border-slate-200 px-2 py-1 text-center font-extrabold"
+                      />
+                    ) : (
+                      <p className="mt-1 font-extrabold text-rose-700">
+                        {calculationPreview
+                          ? formatINR(calculationPreview.deduction_amount)
+                          : calculating
+                            ? 'Loading...'
+                            : '—'}
+                      </p>
+                    )}
                   </div>
                 </div>
                 <div className="mt-4 text-center">
                   <button
                     type="button"
                     onClick={calculateSalary}
-                    disabled={calculating || loading || !form.worker_id || !calculationPreview}
+                    disabled={
+                      calculating || loading || editingValues || !form.worker_id || !calculationPreview
+                    }
                     className="rounded-xl bg-blue-600 px-5 py-2.5 font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     Calculate
@@ -349,11 +487,6 @@ export default function Payments() {
             >
               {saving ? 'Saving...' : `Save Payment (${formatINR(payableAmount)})`}
             </button>
-            {calculation && !canSavePayment && (
-              <p className="text-sm text-slate-500">
-                Save Payment ke liye calculated amount positive whole rupees me hona chahiye.
-              </p>
-            )}
           </>
         )}
       </form>
