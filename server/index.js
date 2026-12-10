@@ -60,6 +60,12 @@ async function query(sql, params = []) {
   return { rows: [], rowCount: Number(result.changes) };
 }
 
+function isValidISODate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsedDate = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === value;
+}
+
 async function initializeDatabase() {
   const schemas = DATABASE_URL
     ? [
@@ -85,6 +91,8 @@ async function initializeDatabase() {
           date TEXT NOT NULL,
           mode TEXT DEFAULT 'Cash',
           note TEXT DEFAULT '',
+          period_start_date TEXT,
+          period_end_date TEXT,
           created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
         )`,
         `CREATE TABLE IF NOT EXISTS salary_deductions (
@@ -124,6 +132,8 @@ async function initializeDatabase() {
           date TEXT NOT NULL,
           mode TEXT DEFAULT 'Cash',
           note TEXT DEFAULT '',
+          period_start_date TEXT,
+          period_end_date TEXT,
           created_at TEXT DEFAULT CURRENT_TIMESTAMP,
           FOREIGN KEY(worker_id) REFERENCES workers(id) ON DELETE CASCADE
         )`,
@@ -139,6 +149,20 @@ async function initializeDatabase() {
       ];
 
   for (const schema of schemas) await query(schema);
+
+  if (DATABASE_URL) {
+    await query('ALTER TABLE payments ADD COLUMN IF NOT EXISTS period_start_date TEXT');
+    await query('ALTER TABLE payments ADD COLUMN IF NOT EXISTS period_end_date TEXT');
+  } else {
+    const { rows: paymentColumns } = await query('PRAGMA table_info(payments)');
+    const existingColumns = new Set(paymentColumns.map((column) => column.name));
+    if (!existingColumns.has('period_start_date')) {
+      await query('ALTER TABLE payments ADD COLUMN period_start_date TEXT');
+    }
+    if (!existingColumns.has('period_end_date')) {
+      await query('ALTER TABLE payments ADD COLUMN period_end_date TEXT');
+    }
+  }
 
   if (DATABASE_URL) {
     const migrationResult = await query(
@@ -464,16 +488,11 @@ app.get('/api/payments/calculate', async (req, res) => {
   const workerId = Number(req.query.worker_id);
   const startDate = req.query.start_date;
   const endDate = req.query.end_date;
-  const isValidDate = (value) => {
-    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-    const parsedDate = new Date(`${value}T00:00:00.000Z`);
-    return !Number.isNaN(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === value;
-  };
   if (
     !Number.isInteger(workerId) ||
     workerId <= 0 ||
-    !isValidDate(startDate) ||
-    !isValidDate(endDate) ||
+    !isValidISODate(startDate) ||
+    !isValidISODate(endDate) ||
     startDate > endDate
   ) {
     return res.status(400).json({ error: 'Worker and a valid start/end date range are required.' });
@@ -529,20 +548,31 @@ app.get('/api/payments', async (req, res) => {
 });
 
 app.post('/api/payments', async (req, res) => {
-  const { worker_id, amount, date, mode = 'Cash', note = '' } = req.body || {};
+  const {
+    worker_id,
+    amount,
+    date,
+    mode = 'Cash',
+    note = '',
+    period_start_date,
+    period_end_date,
+  } = req.body || {};
   const workerId = Number(worker_id);
   const paymentAmount = Number(amount);
-  const parsedDate = typeof date === 'string' ? new Date(`${date}T00:00:00.000Z`) : null;
   const validModes = ['Cash', 'UPI / PhonePe', 'Bank Transfer'];
+  const hasSalaryPeriod = period_start_date !== undefined || period_end_date !== undefined;
+  const validSalaryPeriod =
+    !hasSalaryPeriod ||
+    (isValidISODate(period_start_date) &&
+      isValidISODate(period_end_date) &&
+      period_start_date <= period_end_date);
   if (
     !Number.isInteger(workerId) ||
     workerId <= 0 ||
     !Number.isInteger(paymentAmount) ||
     paymentAmount <= 0 ||
-    !date ||
-    !parsedDate ||
-    Number.isNaN(parsedDate.getTime()) ||
-    parsedDate.toISOString().slice(0, 10) !== date ||
+    !isValidISODate(date) ||
+    !validSalaryPeriod ||
     !validModes.includes(mode) ||
     typeof note !== 'string' ||
     note.length > 500
@@ -554,8 +584,18 @@ app.post('/api/payments', async (req, res) => {
   if (!workerResult.rows[0]) return res.status(404).json({ error: 'Worker not found' });
 
   const { rows } = await query(
-    'INSERT INTO payments (worker_id, amount, date, mode, note) VALUES ($1, $2, $3, $4, $5) RETURNING id',
-    [workerId, paymentAmount, date, mode, note.trim()]
+    `INSERT INTO payments (
+       worker_id, amount, date, mode, note, period_start_date, period_end_date
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+    [
+      workerId,
+      paymentAmount,
+      date,
+      mode,
+      note.trim(),
+      period_start_date || null,
+      period_end_date || null,
+    ]
   );
   res.status(201).json({ id: rows[0].id });
 });

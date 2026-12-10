@@ -10,6 +10,15 @@ const todayISO = () => {
 
 const formatINR = (amount) => '₹' + Number(amount || 0).toLocaleString('en-IN');
 
+const formatMonth = (date) => {
+  const monthDate = new Date(`${date.slice(0, 7)}-01T00:00:00.000Z`);
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(monthDate);
+};
+
 export default function Payments() {
   const navigate = useNavigate();
   const [workers, setWorkers] = useState([]);
@@ -193,7 +202,9 @@ export default function Payments() {
         body: JSON.stringify({
           worker_id: form.worker_id,
           amount: calculation.payable_amount,
-          date: form.end_date,
+          date: todayISO(),
+          period_start_date: form.start_date,
+          period_end_date: form.end_date,
         }),
       });
       const result = await response.json();
@@ -529,7 +540,7 @@ export default function Payments() {
               <thead>
                 <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
                   <th className="px-3 py-3">Worker</th>
-                  <th className="px-3 py-3">Date</th>
+                  <th className="px-3 py-3">Payment Date / Salary Period</th>
                   <th className="px-3 py-3 text-right">Amount</th>
                   <th className="px-3 py-3 text-right">Action</th>
                 </tr>
@@ -538,7 +549,14 @@ export default function Payments() {
                 {visiblePayments.map((payment) => (
                   <tr key={payment.id} className="border-b border-slate-100 last:border-0">
                     <td className="px-3 py-3 font-semibold">{payment.worker_name}</td>
-                    <td className="px-3 py-3">{payment.date}</td>
+                    <td className="px-3 py-3">
+                      <div>{payment.date}</div>
+                      {payment.period_start_date && payment.period_end_date && (
+                        <div className="text-xs text-slate-500">
+                          ({formatMonth(payment.period_start_date)} - {formatMonth(payment.period_end_date)})
+                        </div>
+                      )}
+                    </td>
                     <td className="px-3 py-3 text-right font-bold text-emerald-700">
                       {formatINR(payment.amount)}
                     </td>
