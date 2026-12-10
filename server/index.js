@@ -459,6 +459,55 @@ app.delete('/api/attendance', async (req, res) => {
   res.json({ success: true });
 });
 
+// --- PAYMENTS API ---
+app.get('/api/payments', async (req, res) => {
+  const { rows } = await query(
+    `SELECT p.*, w.name AS worker_name
+       FROM payments p
+       JOIN workers w ON w.id = p.worker_id
+       ORDER BY p.date DESC, p.id DESC`
+  );
+  res.json(rows);
+});
+
+app.post('/api/payments', async (req, res) => {
+  const { worker_id, amount, date, mode = 'Cash', note = '' } = req.body || {};
+  const workerId = Number(worker_id);
+  const paymentAmount = Number(amount);
+  const parsedDate = typeof date === 'string' ? new Date(`${date}T00:00:00.000Z`) : null;
+  const validModes = ['Cash', 'UPI / PhonePe', 'Bank Transfer'];
+  if (
+    !Number.isInteger(workerId) ||
+    workerId <= 0 ||
+    !Number.isInteger(paymentAmount) ||
+    paymentAmount <= 0 ||
+    !date ||
+    !parsedDate ||
+    Number.isNaN(parsedDate.getTime()) ||
+    parsedDate.toISOString().slice(0, 10) !== date ||
+    !validModes.includes(mode) ||
+    typeof note !== 'string' ||
+    note.length > 500
+  ) {
+    return res.status(400).json({ error: 'Worker, positive amount, valid date, mode, and short note are required.' });
+  }
+
+  const workerResult = await query('SELECT id FROM workers WHERE id = $1', [workerId]);
+  if (!workerResult.rows[0]) return res.status(404).json({ error: 'Worker not found' });
+
+  const { rows } = await query(
+    'INSERT INTO payments (worker_id, amount, date, mode, note) VALUES ($1, $2, $3, $4, $5) RETURNING id',
+    [workerId, paymentAmount, date, mode, note.trim()]
+  );
+  res.status(201).json({ id: rows[0].id });
+});
+
+app.delete('/api/payments/:id', async (req, res) => {
+  const result = await query('DELETE FROM payments WHERE id = $1', [req.params.id]);
+  if (result.rowCount === 0) return res.status(404).json({ error: 'Payment not found' });
+  res.json({ success: true });
+});
+
 // --- SALARY DEDUCTIONS API ---
 app.get('/api/deductions', async (req, res) => {
   const { rows } = await query(

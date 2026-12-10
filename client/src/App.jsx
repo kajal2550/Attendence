@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   Users,
   CalendarCheck,
+  IndianRupee,
   Wallet,
   Plus,
   CheckCircle2,
@@ -31,6 +32,7 @@ import {
   LogOut,
 } from 'lucide-react';
 import WorkerDetail from './WorkerDetail.jsx';
+import Payments from './Payments.jsx';
 import SalaryDeductions from './SalaryDeductions.jsx';
 
 const todayISO = () => {
@@ -533,7 +535,7 @@ function AppContent({ onLogout }) {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                       <button
                         onClick={() => navigate('/attendance')}
                         className="cursor-pointer rounded-2xl border-[5px] border-blue-600 bg-white/95 p-4 text-left shadow-sm backdrop-blur-sm transition hover:border-blue-700"
@@ -564,6 +566,17 @@ function AppContent({ onLogout }) {
                         <div className="text-sm font-bold">Salary Deduction</div>
                         <div className="mt-1 text-xs text-slate-500">
                           Worker chunein aur salary se deduction karein
+                        </div>
+                      </button>
+
+                      <button
+                        onClick={() => navigate('/payments')}
+                        className="cursor-pointer rounded-2xl border-[5px] border-blue-600 bg-white/95 p-4 text-left shadow-sm backdrop-blur-sm transition hover:border-blue-700"
+                      >
+                        <IndianRupee className="mb-1.5 h-5 w-5 text-emerald-600" />
+                        <div className="text-sm font-bold">Payment</div>
+                        <div className="mt-1 text-xs text-slate-500">
+                          Worker ko diye gaye paison ka record
                         </div>
                       </button>
                     </div>
@@ -699,7 +712,7 @@ function AppContent({ onLogout }) {
 
             {/* PAGE 3: SALARY DEDUCTIONS */}
             <Route path="/deductions" element={<SalaryDeductions />} />
-            <Route path="/payments" element={<Navigate to="/deductions" replace />} />
+            <Route path="/payments" element={<Payments />} />
 
             {/* PAGE 4: WORKERS LIST */}
             <Route
@@ -843,7 +856,7 @@ function AppContent({ onLogout }) {
 
             {/* PAGE 6: WORKER INDIVIDUAL ATTENDANCE DETAIL */}
             <Route path="/worker/:id" element={<WorkerDetail />} />
-            <Route path="/worker/:id/payment" element={<Navigate to="/deductions" replace />} />
+            <Route path="/worker/:id/payment" element={<Navigate to="/payments" replace />} />
           </Routes>
         </main>
       </div>

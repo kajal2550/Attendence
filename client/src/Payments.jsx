@@ -1,0 +1,317 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowLeft, CalendarDays, IndianRupee, Trash2 } from 'lucide-react';
+
+const todayISO = () => {
+  const date = new Date();
+  const offset = date.getTimezoneOffset();
+  return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 10);
+};
+
+const formatINR = (amount) => '₹' + Number(amount || 0).toLocaleString('en-IN');
+
+const paymentModes = ['Cash', 'UPI / PhonePe', 'Bank Transfer'];
+
+export default function Payments() {
+  const navigate = useNavigate();
+  const [workers, setWorkers] = useState([]);
+  const [payments, setPayments] = useState([]);
+  const [historyWorkerId, setHistoryWorkerId] = useState('');
+  const [form, setForm] = useState({
+    worker_id: '',
+    amount: '',
+    date: todayISO(),
+    mode: 'Cash',
+    note: '',
+  });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const loadData = useCallback(async () => {
+    const [workersResponse, paymentsResponse] = await Promise.all([
+      fetch('/api/workers'),
+      fetch('/api/payments'),
+    ]);
+    if (!workersResponse.ok || !paymentsResponse.ok) {
+      throw new Error('Data load nahi hua. Page refresh karke try karein.');
+    }
+
+    const [workerRows, paymentRows] = await Promise.all([
+      workersResponse.json(),
+      paymentsResponse.json(),
+    ]);
+    setWorkers(workerRows);
+    setPayments(paymentRows);
+    setForm((current) => ({
+      ...current,
+      worker_id: current.worker_id || String(workerRows[0]?.id || ''),
+    }));
+    setHistoryWorkerId((current) =>
+      current || String(paymentRows[0]?.worker_id || workerRows[0]?.id || '')
+    );
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    loadData()
+      .catch((loadError) => {
+        if (active) setError(loadError.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [loadData]);
+
+  const savePayment = async (event) => {
+    event.preventDefault();
+    setError('');
+    setNotice('');
+    setSaving(true);
+
+    try {
+      const response = await fetch('/api/payments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Payment save nahi hua.');
+
+      setHistoryWorkerId(String(form.worker_id));
+      setForm((current) => ({ ...current, amount: '', date: todayISO(), note: '' }));
+      setNotice('Payment record save ho gaya.');
+      try {
+        await loadData();
+      } catch (refreshError) {
+        setError(`Payment save ho gaya, lekin history refresh nahi hui: ${refreshError.message}`);
+      }
+    } catch (saveError) {
+      setError(saveError.message || 'Payment save nahi hua. Dobara try karein.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deletePayment = async (payment) => {
+    if (!confirm(`${payment.worker_name} ka ${formatINR(payment.amount)} payment record delete karein?`)) {
+      return;
+    }
+    setError('');
+    setNotice('');
+
+    try {
+      const response = await fetch(`/api/payments/${payment.id}`, { method: 'DELETE' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Payment record delete nahi hua.');
+      setNotice('Payment record delete ho gaya.');
+      try {
+        await loadData();
+      } catch (refreshError) {
+        setError(`Payment delete ho gaya, lekin history refresh nahi hui: ${refreshError.message}`);
+      }
+    } catch (deleteError) {
+      setError(deleteError.message || 'Payment record delete nahi hua. Dobara try karein.');
+    }
+  };
+
+  const visiblePayments = payments.filter(
+    (payment) => String(payment.worker_id) === historyWorkerId
+  );
+  const selectedWorker = workers.find((worker) => String(worker.id) === historyWorkerId);
+  const totalPayments = visiblePayments.reduce(
+    (total, payment) => total + Number(payment.amount || 0),
+    0
+  );
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center gap-3">
+        <button
+          onClick={() => navigate('/')}
+          className="rounded-xl border border-slate-200 bg-white p-2.5 hover:bg-slate-50"
+          aria-label="Back to dashboard"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </button>
+        <div>
+          <h1 className="text-2xl font-extrabold">Payment</h1>
+          <p className="text-sm text-slate-500">Worker ko diye gaye paison ka record</p>
+        </div>
+      </div>
+
+      <form
+        onSubmit={savePayment}
+        className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+      >
+        <h2 className="flex items-center gap-2 text-lg font-bold">
+          <IndianRupee className="h-5 w-5 text-emerald-600" />
+          Record Payment
+        </h2>
+
+        {workers.length === 0 && !loading ? (
+          <p className="text-sm text-slate-500">Pehle Workers List mein worker add karein.</p>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label className="text-sm font-semibold text-slate-600">
+                Worker
+                <select
+                  required
+                  value={form.worker_id}
+                  onChange={(event) => setForm({ ...form, worker_id: event.target.value })}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 font-normal"
+                >
+                  {workers.map((worker) => (
+                    <option key={worker.id} value={worker.id}>
+                      {worker.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="text-sm font-semibold text-slate-600">
+                Amount (₹)
+                <input
+                  type="number"
+                  required
+                  min="1"
+                  step="1"
+                  value={form.amount}
+                  onChange={(event) => setForm({ ...form, amount: event.target.value })}
+                  placeholder="e.g. 1000"
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 font-normal"
+                />
+              </label>
+
+              <label className="text-sm font-semibold text-slate-600">
+                Date
+                <span className="relative mt-1 block">
+                  <CalendarDays className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                  <input
+                    type="date"
+                    required
+                    value={form.date}
+                    onChange={(event) => setForm({ ...form, date: event.target.value })}
+                    className="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 font-normal"
+                  />
+                </span>
+              </label>
+
+              <label className="text-sm font-semibold text-slate-600">
+                Payment Mode
+                <select
+                  value={form.mode}
+                  onChange={(event) => setForm({ ...form, mode: event.target.value })}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 font-normal"
+                >
+                  {paymentModes.map((mode) => (
+                    <option key={mode} value={mode}>{mode}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="text-sm font-semibold text-slate-600 sm:col-span-2">
+                Note (optional)
+                <input
+                  maxLength="500"
+                  value={form.note}
+                  onChange={(event) => setForm({ ...form, note: event.target.value })}
+                  placeholder="Payment note"
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 font-normal"
+                />
+              </label>
+            </div>
+
+            <button
+              type="submit"
+              disabled={saving || loading}
+              className="rounded-xl bg-emerald-600 px-5 py-2.5 font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {saving ? 'Saving...' : 'Save Payment'}
+            </button>
+          </>
+        )}
+      </form>
+
+      {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+      {notice && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</p>}
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-bold">Payment History</h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="text-sm font-semibold text-slate-600">
+              <span className="sr-only">Select worker for payment history</span>
+              <select
+                value={historyWorkerId}
+                onChange={(event) => setHistoryWorkerId(event.target.value)}
+                className="rounded-xl border border-slate-200 px-3 py-2"
+                aria-label="Select worker for payment history"
+              >
+                {workers.map((worker) => (
+                  <option key={worker.id} value={worker.id}>
+                    {worker.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="text-sm font-bold text-emerald-700">Total: {formatINR(totalPayments)}</p>
+          </div>
+        </div>
+
+        {loading ? (
+          <p className="py-6 text-center text-sm text-slate-500">Loading payments...</p>
+        ) : visiblePayments.length === 0 ? (
+          <p className="py-6 text-center text-sm text-slate-500">
+            {selectedWorker ? `${selectedWorker.name} ka koi payment record nahi hai.` : 'Abhi koi payment record nahi hai.'}
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[600px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                  <th className="px-3 py-3">Worker</th>
+                  <th className="px-3 py-3">Date</th>
+                  <th className="px-3 py-3">Mode</th>
+                  <th className="px-3 py-3">Note</th>
+                  <th className="px-3 py-3 text-right">Amount</th>
+                  <th className="px-3 py-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visiblePayments.map((payment) => (
+                  <tr key={payment.id} className="border-b border-slate-100 last:border-0">
+                    <td className="px-3 py-3 font-semibold">{payment.worker_name}</td>
+                    <td className="px-3 py-3">{payment.date}</td>
+                    <td className="px-3 py-3">{payment.mode}</td>
+                    <td className="px-3 py-3">{payment.note || '—'}</td>
+                    <td className="px-3 py-3 text-right font-bold text-emerald-700">
+                      {formatINR(payment.amount)}
+                    </td>
+                    <td className="px-3 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => deletePayment(payment)}
+                        className="rounded-lg p-2 text-rose-600 hover:bg-rose-50"
+                        aria-label={`Delete ${payment.worker_name} payment`}
+                        title="Delete payment"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
