@@ -14,6 +14,7 @@ export default function SalaryDeductions() {
   const navigate = useNavigate();
   const [workers, setWorkers] = useState([]);
   const [deductions, setDeductions] = useState([]);
+  const [historyWorkerId, setHistoryWorkerId] = useState('');
   const [form, setForm] = useState({
     worker_id: '',
     amount: '',
@@ -44,6 +45,9 @@ export default function SalaryDeductions() {
       ...current,
       worker_id: current.worker_id || String(workerRows[0]?.id || ''),
     }));
+    setHistoryWorkerId((current) =>
+      current || String(deductionRows[0]?.worker_id || workerRows[0]?.id || '')
+    );
   }, []);
 
   useEffect(() => {
@@ -76,6 +80,7 @@ export default function SalaryDeductions() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Deduction save nahi hui.');
 
+      setHistoryWorkerId(String(form.worker_id));
       setForm((current) => ({ ...current, amount: '', note: '', date: todayISO() }));
       setNotice('Salary deduction save ho gayi.');
       try {
@@ -112,7 +117,14 @@ export default function SalaryDeductions() {
     }
   };
 
-  const totalDeductions = deductions.reduce((total, item) => total + Number(item.amount || 0), 0);
+  const visibleDeductions = deductions.filter(
+    (deduction) => String(deduction.worker_id) === historyWorkerId
+  );
+  const selectedWorker = workers.find((worker) => String(worker.id) === historyWorkerId);
+  const totalDeductions = visibleDeductions.reduce(
+    (total, deduction) => total + Number(deduction.amount || 0),
+    0
+  );
 
   return (
     <div className="space-y-5">
@@ -217,15 +229,34 @@ export default function SalaryDeductions() {
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-bold">Deduction History</h2>
-          <p className="text-sm font-bold text-rose-700">
-            Total: {formatINR(totalDeductions)}
-          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="text-sm font-semibold text-slate-600">
+              <span className="sr-only">Select worker for deduction history</span>
+              <select
+                value={historyWorkerId}
+                onChange={(event) => setHistoryWorkerId(event.target.value)}
+                className="rounded-xl border border-slate-200 px-3 py-2"
+                aria-label="Select worker for deduction history"
+              >
+                {workers.map((worker) => (
+                  <option key={worker.id} value={worker.id}>
+                    {worker.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="text-sm font-bold text-rose-700">
+              {selectedWorker ? `${selectedWorker.name} ka total` : 'Total'}: {formatINR(totalDeductions)}
+            </p>
+          </div>
         </div>
 
         {loading ? (
           <p className="py-6 text-center text-sm text-slate-500">Loading deductions...</p>
-        ) : deductions.length === 0 ? (
-          <p className="py-6 text-center text-sm text-slate-500">Abhi koi deduction record nahi hai.</p>
+        ) : visibleDeductions.length === 0 ? (
+          <p className="py-6 text-center text-sm text-slate-500">
+            {selectedWorker ? `${selectedWorker.name} ka koi deduction record nahi hai.` : 'Abhi koi deduction record nahi hai.'}
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[560px] text-left text-sm">
@@ -239,7 +270,7 @@ export default function SalaryDeductions() {
                 </tr>
               </thead>
               <tbody>
-                {deductions.map((deduction) => (
+                {visibleDeductions.map((deduction) => (
                   <tr key={deduction.id} className="border-b border-slate-100 last:border-0">
                     <td className="px-3 py-3 font-semibold">{deduction.worker_name}</td>
                     <td className="px-3 py-3">{deduction.date}</td>
