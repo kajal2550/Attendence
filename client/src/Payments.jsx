@@ -17,6 +17,8 @@ export default function Payments() {
   const [workers, setWorkers] = useState([]);
   const [payments, setPayments] = useState([]);
   const [historyWorkerId, setHistoryWorkerId] = useState('');
+  const [calculationMonth, setCalculationMonth] = useState(todayISO().slice(0, 7));
+  const [calculation, setCalculation] = useState(null);
   const [form, setForm] = useState({
     worker_id: '',
     amount: '',
@@ -26,6 +28,7 @@ export default function Payments() {
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [calculating, setCalculating] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -67,6 +70,33 @@ export default function Payments() {
       active = false;
     };
   }, [loadData]);
+
+  const calculateSalary = async () => {
+    setError('');
+    setNotice('');
+    setCalculation(null);
+    if (!calculationMonth) {
+      setError('Salary calculate karne ke liye month select karein.');
+      return;
+    }
+
+    setCalculating(true);
+
+    try {
+      const params = new URLSearchParams({
+        worker_id: form.worker_id,
+        month: calculationMonth,
+      });
+      const response = await fetch(`/api/payments/calculate?${params}`);
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Salary calculate nahi hui.');
+      setCalculation(result);
+    } catch (calculationError) {
+      setError(calculationError.message || 'Salary calculate nahi hui. Dobara try karein.');
+    } finally {
+      setCalculating(false);
+    }
+  };
 
   const savePayment = async (event) => {
     event.preventDefault();
@@ -164,7 +194,10 @@ export default function Payments() {
                 <select
                   required
                   value={form.worker_id}
-                  onChange={(event) => setForm({ ...form, worker_id: event.target.value })}
+                  onChange={(event) => {
+                    setForm({ ...form, worker_id: event.target.value });
+                    setCalculation(null);
+                  }}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 font-normal"
                 >
                   {workers.map((worker) => (
@@ -174,6 +207,52 @@ export default function Payments() {
                   ))}
                 </select>
               </label>
+
+              <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-4 sm:col-span-2">
+                <h3 className="font-bold text-slate-800">Monthly Salary Calculation</h3>
+                <p className="mt-1 text-sm text-slate-600">
+                  Attendance days (P = 1, H = 0.5) × saved rate/day − is month ki deductions
+                </p>
+                <div className="mt-3 flex flex-wrap items-end gap-3">
+                  <label className="text-sm font-semibold text-slate-600">
+                    Month
+                    <input
+                      type="month"
+                      value={calculationMonth}
+                      onChange={(event) => {
+                        setCalculationMonth(event.target.value);
+                        setCalculation(null);
+                      }}
+                      className="mt-1 block rounded-xl border border-slate-200 bg-white px-3 py-2 font-normal"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={calculateSalary}
+                    disabled={calculating || loading || !form.worker_id}
+                    className="rounded-xl bg-blue-600 px-5 py-2.5 font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {calculating ? 'Calculating...' : 'Calculate'}
+                  </button>
+                </div>
+                {calculation && (
+                  <div className="mt-4 rounded-xl bg-white p-4 text-sm">
+                    <p>
+                      Haazri: <strong>{calculation.total_days} din</strong>
+                      {' × '}
+                      <strong>{formatINR(calculation.daily_rate)}/day</strong>
+                      {' = '}
+                      <strong>{formatINR(calculation.gross_amount)}</strong>
+                    </p>
+                    <p className="mt-1">
+                      Deduction: <strong>{formatINR(calculation.deduction_amount)}</strong>
+                    </p>
+                    <p className="mt-2 text-base font-extrabold text-emerald-700">
+                      Dene ka total: {formatINR(calculation.payable_amount)}
+                    </p>
+                  </div>
+                )}
+              </div>
 
               <label className="text-sm font-semibold text-slate-600">
                 Amount (₹)

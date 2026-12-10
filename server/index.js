@@ -460,6 +460,56 @@ app.delete('/api/attendance', async (req, res) => {
 });
 
 // --- PAYMENTS API ---
+app.get('/api/payments/calculate', async (req, res) => {
+  const workerId = Number(req.query.worker_id);
+  const month = req.query.month;
+  if (
+    !Number.isInteger(workerId) ||
+    workerId <= 0 ||
+    typeof month !== 'string' ||
+    !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)
+  ) {
+    return res.status(400).json({ error: 'Worker and a valid month are required.' });
+  }
+
+  const workerResult = await query(
+    'SELECT id, name, rate FROM workers WHERE id = $1',
+    [workerId]
+  );
+  const worker = workerResult.rows[0];
+  if (!worker) return res.status(404).json({ error: 'Worker not found' });
+
+  const [attendanceResult, deductionResult] = await Promise.all([
+    query(
+      `SELECT SUM(CASE WHEN status = 'P' THEN 1 WHEN status = 'H' THEN 0.5 ELSE 0 END) AS total_days
+       FROM attendance
+       WHERE worker_id = $1 AND date LIKE $2`,
+      [workerId, `${month}-%`]
+    ),
+    query(
+      `SELECT SUM(amount) AS total_deductions
+       FROM salary_deductions
+       WHERE worker_id = $1 AND date LIKE $2`,
+      [workerId, `${month}-%`]
+    ),
+  ]);
+  const totalDays = Number(attendanceResult.rows[0].total_days || 0);
+  const dailyRate = Number(worker.rate);
+  const deductionAmount = Number(deductionResult.rows[0].total_deductions || 0);
+  const grossAmount = totalDays * dailyRate;
+
+  res.json({
+    worker_id: worker.id,
+    worker_name: worker.name,
+    month,
+    total_days: totalDays,
+    daily_rate: dailyRate,
+    gross_amount: grossAmount,
+    deduction_amount: deductionAmount,
+    payable_amount: grossAmount - deductionAmount,
+  });
+});
+
 app.get('/api/payments', async (req, res) => {
   const { rows } = await query(
     `SELECT p.*, w.name AS worker_name
