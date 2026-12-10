@@ -573,13 +573,13 @@ function AppContent({ onLogout }) {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                       <button
                         onClick={() => navigate('/attendance')}
-                        className="cursor-pointer rounded-2xl border-[5px] border-blue-600 bg-white/95 p-5 text-left shadow-sm backdrop-blur-sm transition hover:border-blue-700"
+                        className="cursor-pointer rounded-2xl border-[5px] border-blue-600 bg-white/95 p-4 text-left shadow-sm backdrop-blur-sm transition hover:border-blue-700"
                       >
-                        <CalendarCheck className="mb-2 h-6 w-6 text-blue-600" />
-                        <div className="font-bold">Mark Today Attendance</div>
+                        <CalendarCheck className="mb-1.5 h-5 w-5 text-blue-600" />
+                        <div className="text-sm font-bold">Mark Today Attendance</div>
                         <div className="mt-1 text-xs text-slate-500">
                           Kaun aaya, kaun chutti par hai
                         </div>
@@ -587,12 +587,23 @@ function AppContent({ onLogout }) {
 
                       <button
                         onClick={() => navigate('/workers')}
-                        className="cursor-pointer rounded-2xl border-[5px] border-blue-600 bg-white/95 p-5 text-left shadow-sm backdrop-blur-sm transition hover:border-blue-700"
+                        className="cursor-pointer rounded-2xl border-[5px] border-blue-600 bg-white/95 p-4 text-left shadow-sm backdrop-blur-sm transition hover:border-blue-700"
                       >
-                        <Users className="mb-2 h-6 w-6 text-emerald-600" />
-                        <div className="font-bold">Workers List</div>
+                        <Users className="mb-1.5 h-5 w-5 text-emerald-600" />
+                        <div className="text-sm font-bold">Workers List</div>
                         <div className="mt-1 text-xs text-slate-500">
                           Sabhi workers aur unki monthly details
+                        </div>
+                      </button>
+
+                      <button
+                        onClick={() => navigate('/payments')}
+                        className="cursor-pointer rounded-2xl border-[5px] border-blue-600 bg-white/95 p-4 text-left shadow-sm backdrop-blur-sm transition hover:border-blue-700"
+                      >
+                        <Wallet className="mb-1.5 h-5 w-5 text-rose-600" />
+                        <div className="text-sm font-bold">Salary Deduction</div>
+                        <div className="mt-1 text-xs text-slate-500">
+                          Worker chunein aur salary se deduction karein
                         </div>
                       </button>
                     </div>
@@ -785,20 +796,28 @@ function AppContent({ onLogout }) {
                               {formatINR(w.due)}
                             </td>
                             <td className="py-3 px-3">
-                              <button
-                                onClick={() =>
-                                  setPaymentModal({
-                                    worker_id: w.id,
-                                    amount: '',
-                                    date: todayISO(),
-                                    mode: 'Cash',
-                                    note: '',
-                                  })
-                                }
-                                className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
-                              >
-                                + Pay
-                              </button>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  onClick={() =>
+                                    setPaymentModal({
+                                      worker_id: w.id,
+                                      amount: '',
+                                      date: todayISO(),
+                                      mode: 'Cash',
+                                      note: '',
+                                    })
+                                  }
+                                  className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
+                                >
+                                  + Pay
+                                </button>
+                                <button
+                                  onClick={() => navigate(`/worker/${w.id}/payment`)}
+                                  className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer"
+                                >
+                                  Deduct
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         ))}
