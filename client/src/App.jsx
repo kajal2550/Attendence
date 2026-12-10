@@ -735,7 +735,7 @@ function AppContent({ onLogout }) {
                     {summary.workers.map((w) => (
                       <div
                         key={w.id}
-                        className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-3"
+                        className="p-4 rounded-2xl border-[3px] border-blue-600 bg-slate-50/70 flex flex-col justify-between gap-3"
                       >
                         <div>
                           <button
