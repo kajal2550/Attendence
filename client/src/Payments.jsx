@@ -216,6 +216,20 @@ export default function Payments() {
                 </select>
               </label>
 
+              <label className="text-sm font-semibold text-slate-600">
+                Date
+                <span className="relative mt-1 block">
+                  <CalendarDays className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                  <input
+                    type="date"
+                    required
+                    value={form.date}
+                    onChange={(event) => setForm({ ...form, date: event.target.value })}
+                    className="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 font-normal"
+                  />
+                </span>
+              </label>
+
               <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-4 sm:col-span-2">
                 <h3 className="font-bold text-slate-800">Monthly Salary Calculation</h3>
                 <p className="mt-1 text-sm text-slate-600">
@@ -261,20 +275,6 @@ export default function Payments() {
                   </div>
                 )}
               </div>
-
-              <label className="text-sm font-semibold text-slate-600">
-                Date
-                <span className="relative mt-1 block">
-                  <CalendarDays className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
-                  <input
-                    type="date"
-                    required
-                    value={form.date}
-                    onChange={(event) => setForm({ ...form, date: event.target.value })}
-                    className="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 font-normal"
-                  />
-                </span>
-              </label>
 
             </div>
 
