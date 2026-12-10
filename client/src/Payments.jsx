@@ -287,9 +287,6 @@ export default function Payments() {
 
               <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-4 sm:col-span-2">
                 <h3 className="font-bold text-slate-800">Salary Calculator</h3>
-                <p className="mt-1 text-sm text-slate-600">
-                  Selected date range mein P = 1 din aur H = 0.5 din count hoga.
-                </p>
                 <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
                   <div className="min-w-[145px] rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-center shadow-sm">
                     <p className="text-xs font-semibold text-slate-500">Total Present Days</p>
@@ -336,14 +333,7 @@ export default function Payments() {
                 </div>
                 {calculation && (
                   <div className="mt-4 rounded-xl bg-white p-4">
-                    <p className="text-sm text-slate-600">
-                      {calculation.start_date} se {calculation.end_date} tak: {calculation.total_days} din ×{' '}
-                      {formatINR(calculation.daily_rate)} = {formatINR(calculation.gross_amount)}
-                    </p>
-                    <p className="mt-1 text-sm text-slate-600">
-                      Gross Salary − Deduction ({formatINR(calculation.deduction_amount)})
-                    </p>
-                    <p className="mt-2 text-lg font-extrabold text-emerald-700">
+                    <p className="text-lg font-extrabold text-emerald-700">
                       Total Salary: {formatINR(calculation.payable_amount)}
                     </p>
                   </div>
