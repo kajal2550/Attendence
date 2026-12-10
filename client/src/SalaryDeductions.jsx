@@ -246,7 +246,7 @@ export default function SalaryDeductions() {
               </select>
             </label>
             <p className="text-sm font-bold text-rose-700">
-              {selectedWorker ? `${selectedWorker.name} ka total` : 'Total'}: {formatINR(totalDeductions)}
+              Total: {formatINR(totalDeductions)}
             </p>
           </div>
         </div>
