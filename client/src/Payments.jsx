@@ -10,8 +10,6 @@ const todayISO = () => {
 
 const formatINR = (amount) => '₹' + Number(amount || 0).toLocaleString('en-IN');
 
-const paymentModes = ['Cash', 'UPI / PhonePe', 'Bank Transfer'];
-
 export default function Payments() {
   const navigate = useNavigate();
   const [workers, setWorkers] = useState([]);
@@ -23,7 +21,6 @@ export default function Payments() {
     worker_id: '',
     amount: '',
     date: todayISO(),
-    mode: 'Cash',
     note: '',
   });
   const [loading, setLoading] = useState(true);
@@ -282,19 +279,6 @@ export default function Payments() {
                 </span>
               </label>
 
-              <label className="text-sm font-semibold text-slate-600">
-                Payment Mode
-                <select
-                  value={form.mode}
-                  onChange={(event) => setForm({ ...form, mode: event.target.value })}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 font-normal"
-                >
-                  {paymentModes.map((mode) => (
-                    <option key={mode} value={mode}>{mode}</option>
-                  ))}
-                </select>
-              </label>
-
               <label className="text-sm font-semibold text-slate-600 sm:col-span-2">
                 Note (optional)
                 <input
@@ -357,7 +341,6 @@ export default function Payments() {
                 <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
                   <th className="px-3 py-3">Worker</th>
                   <th className="px-3 py-3">Date</th>
-                  <th className="px-3 py-3">Mode</th>
                   <th className="px-3 py-3">Note</th>
                   <th className="px-3 py-3 text-right">Amount</th>
                   <th className="px-3 py-3 text-right">Action</th>
@@ -368,7 +351,6 @@ export default function Payments() {
                   <tr key={payment.id} className="border-b border-slate-100 last:border-0">
                     <td className="px-3 py-3 font-semibold">{payment.worker_name}</td>
                     <td className="px-3 py-3">{payment.date}</td>
-                    <td className="px-3 py-3">{payment.mode}</td>
                     <td className="px-3 py-3">{payment.note || '—'}</td>
                     <td className="px-3 py-3 text-right font-bold text-emerald-700">
                       {formatINR(payment.amount)}
