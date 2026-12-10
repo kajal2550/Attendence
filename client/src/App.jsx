@@ -157,8 +157,11 @@ function AuthGate({ children }) {
             onChange={(event) => setRememberDevice(event.target.checked)}
             className="h-4 w-4 rounded border-slate-300 text-blue-600"
           />
-          Is phone par 30 din tak login yaad rakho
+          Is phone par login yaad rakho (Logout tak)
         </label>
+        <p className="mt-1 text-xs text-slate-500">
+          Password store nahi hota; app khulte hi auto-login hoga.
+        </p>
         {error && <p className="mt-3 text-sm text-rose-600">{error}</p>}
         <button
           type="submit"

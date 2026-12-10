@@ -15,7 +15,8 @@ const SESSION_SECRET = process.env.SESSION_SECRET || '';
 const DATABASE_URL = process.env.DATABASE_URL || '';
 const SESSION_COOKIE = 'painter_khata_session';
 const SESSION_DURATION_SECONDS = 8 * 60 * 60;
-const REMEMBERED_SESSION_DURATION_SECONDS = 30 * 24 * 60 * 60;
+const REMEMBERED_SESSION_DURATION_SECONDS = 400 * 24 * 60 * 60;
+const SESSION_REFRESH_THRESHOLD_SECONDS = 30 * 24 * 60 * 60;
 
 if (AUTH_ENABLED && !DATABASE_URL) {
   throw new Error('Production requires DATABASE_URL to connect to the persistent PostgreSQL database.');
@@ -159,30 +160,67 @@ function getSessionToken(req) {
   return cookie ? cookie.slice(cookiePrefix.length) : '';
 }
 
-function hasValidSession(req) {
-  if (!AUTH_ENABLED) return true;
-
+function getSessionDetails(req) {
   const token = getSessionToken(req);
-  const [expiresAt, nonce, signature, ...extra] = token.split('.');
-  if (
-    extra.length ||
-    !/^\d+$/.test(expiresAt || '') ||
-    !/^[a-f0-9]{32}$/.test(nonce || '') ||
-    !signature
-  ) {
-    return false;
+  const parts = token.split('.');
+  let expiresAt;
+  let nonce;
+  let signature;
+  let payload;
+  let rememberDevice;
+  let legacyToken = false;
+
+  if (parts.length === 3) {
+    [expiresAt, nonce, signature] = parts;
+    payload = `${expiresAt}.${nonce}`;
+    rememberDevice = true;
+    legacyToken = true;
+  } else if (parts.length === 4) {
+    const rememberFlag = parts[1];
+    if (rememberFlag !== '0' && rememberFlag !== '1') return null;
+    [expiresAt, , nonce, signature] = parts;
+    payload = `${expiresAt}.${rememberFlag}.${nonce}`;
+    rememberDevice = rememberFlag === '1';
+  } else {
+    return null;
   }
 
-  const payload = `${expiresAt}.${nonce}`;
+  if (!/^\d+$/.test(expiresAt || '') || !/^[a-f0-9]{32}$/.test(nonce || '') || !signature) {
+    return null;
+  }
+
   const expectedSignature = crypto
     .createHmac('sha256', SESSION_SECRET)
     .update(payload)
     .digest('base64url');
   const actual = Buffer.from(signature);
   const expected = Buffer.from(expectedSignature);
-  return Number(expiresAt) > Date.now() &&
-    actual.length === expected.length &&
-    crypto.timingSafeEqual(actual, expected);
+  if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) {
+    return null;
+  }
+
+  return { expiresAt: Number(expiresAt), rememberDevice, legacyToken };
+}
+
+function hasValidSession(req) {
+  if (!AUTH_ENABLED) return true;
+  const session = getSessionDetails(req);
+  return Boolean(session && session.expiresAt > Date.now());
+}
+
+function createSession(rememberDevice) {
+  const duration = rememberDevice
+    ? REMEMBERED_SESSION_DURATION_SECONDS
+    : SESSION_DURATION_SECONDS;
+  const expiresAt = Date.now() + duration * 1000;
+  const rememberFlag = rememberDevice ? '1' : '0';
+  const nonce = crypto.randomBytes(16).toString('hex');
+  const payload = `${expiresAt}.${rememberFlag}.${nonce}`;
+  const signature = crypto
+    .createHmac('sha256', SESSION_SECRET)
+    .update(payload)
+    .digest('base64url');
+  return { token: `${payload}.${signature}`, duration };
 }
 
 function setSessionCookie(req, res, token, maxAge) {
@@ -195,6 +233,21 @@ function setSessionCookie(req, res, token, maxAge) {
   ];
   if (req.secure) cookie.push('Secure');
   res.setHeader('Set-Cookie', cookie.join('; '));
+}
+
+function refreshRememberedSession(req, res) {
+  const session = getSessionDetails(req);
+  if (
+    !session ||
+    !session.rememberDevice ||
+    (!session.legacyToken &&
+      session.expiresAt - Date.now() > SESSION_REFRESH_THRESHOLD_SECONDS * 1000)
+  ) {
+    return;
+  }
+
+  const renewedSession = createSession(true);
+  setSessionCookie(req, res, renewedSession.token, renewedSession.duration);
 }
 
 app.use('/api', (req, res, next) => {
@@ -215,8 +268,9 @@ const loginRateLimit = rateLimit({
 });
 
 app.get('/api/auth/session', (req, res) => {
-  if (hasValidSession(req)) return res.json({ authenticated: true });
-  return res.status(401).json({ error: 'Login required' });
+  if (!hasValidSession(req)) return res.status(401).json({ error: 'Login required' });
+  refreshRememberedSession(req, res);
+  return res.json({ authenticated: true });
 });
 
 app.post('/api/auth/login', loginRateLimit, (req, res) => {
@@ -227,16 +281,8 @@ app.post('/api/auth/login', loginRateLimit, (req, res) => {
     return res.status(401).json({ error: 'Username ya password galat hai.' });
   }
 
-  const sessionDurationSeconds = rememberDevice === true
-    ? REMEMBERED_SESSION_DURATION_SECONDS
-    : SESSION_DURATION_SECONDS;
-  const expiresAt = Date.now() + sessionDurationSeconds * 1000;
-  const payload = `${expiresAt}.${crypto.randomBytes(16).toString('hex')}`;
-  const signature = crypto
-    .createHmac('sha256', SESSION_SECRET)
-    .update(payload)
-    .digest('base64url');
-  setSessionCookie(req, res, `${payload}.${signature}`, sessionDurationSeconds);
+  const session = createSession(rememberDevice === true);
+  setSessionCookie(req, res, session.token, session.duration);
   return res.json({ authenticated: true });
 });
 
@@ -246,7 +292,10 @@ app.post('/api/auth/logout', (req, res) => {
 });
 
 app.use('/api', (req, res, next) => {
-  if (hasValidSession(req)) return next();
+  if (hasValidSession(req)) {
+    refreshRememberedSession(req, res);
+    return next();
+  }
   return res.status(401).json({ error: 'Login required' });
 });
 
