@@ -87,6 +87,18 @@ async function initializeDatabase() {
           note TEXT DEFAULT '',
           created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
         )`,
+        `CREATE TABLE IF NOT EXISTS salary_deductions (
+          id SERIAL PRIMARY KEY,
+          worker_id INTEGER NOT NULL REFERENCES workers(id) ON DELETE CASCADE,
+          amount INTEGER NOT NULL CHECK(amount > 0),
+          date TEXT NOT NULL,
+          note TEXT DEFAULT '',
+          created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        )`,
+        `CREATE TABLE IF NOT EXISTS app_migrations (
+          name TEXT PRIMARY KEY,
+          applied_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )`,
       ]
     : [
         `CREATE TABLE IF NOT EXISTS workers (
@@ -115,9 +127,38 @@ async function initializeDatabase() {
           created_at TEXT DEFAULT CURRENT_TIMESTAMP,
           FOREIGN KEY(worker_id) REFERENCES workers(id) ON DELETE CASCADE
         )`,
+        `CREATE TABLE IF NOT EXISTS salary_deductions (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          worker_id INTEGER NOT NULL,
+          amount INTEGER NOT NULL CHECK(amount > 0),
+          date TEXT NOT NULL,
+          note TEXT DEFAULT '',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY(worker_id) REFERENCES workers(id) ON DELETE CASCADE
+        )`,
       ];
 
   for (const schema of schemas) await query(schema);
+
+  if (DATABASE_URL) {
+    const migrationResult = await query(
+      `WITH migration AS (
+         INSERT INTO app_migrations (name)
+         VALUES ($1)
+         ON CONFLICT (name) DO NOTHING
+         RETURNING name
+       ), deleted AS (
+         DELETE FROM payments
+         WHERE EXISTS (SELECT 1 FROM migration)
+         RETURNING id
+       )
+       SELECT COUNT(*) AS deleted_count FROM deleted`,
+      ['20261210-clear-test-payments-for-deductions']
+    );
+    console.log(
+      `Deductions-only migration cleared ${migrationResult.rows[0].deleted_count} test payment records.`
+    );
+  }
 
   const { rows } = await query('SELECT COUNT(*) AS cnt FROM workers');
   if (Number(rows[0].cnt) === 0) {
@@ -354,10 +395,6 @@ app.get('/api/workers/:id/attendance', async (req, res) => {
     [req.params.id]
   );
 
-  const payResult = await query(
-    'SELECT COALESCE(SUM(amount), 0) AS paid FROM payments WHERE worker_id = $1',
-    [req.params.id]
-  );
   const monthlySummary = monthlySummaryResult.rows.map((row) => ({
     ...row,
     present: Number(row.present || 0),
@@ -365,22 +402,10 @@ app.get('/api/workers/:id/attendance', async (req, res) => {
     absent: Number(row.absent || 0),
     totalDays: Number(row.totalDays || 0),
   }));
-  const payRow = payResult.rows[0];
-
-  const totalDays = monthlySummary.reduce((sum, month) => sum + month.totalDays, 0);
-  const totalEarned = totalDays * Number(worker.rate);
-  const totalPaid = Number(payRow.paid || 0);
-
   res.json({
     worker,
     monthlySummary,
     records: recordsResult.rows,
-    totals: {
-      totalDays,
-      totalEarned,
-      totalPaid,
-      balanceDue: totalEarned - totalPaid,
-    },
   });
 });
 
@@ -434,31 +459,50 @@ app.delete('/api/attendance', async (req, res) => {
   res.json({ success: true });
 });
 
-// --- PAYMENTS API ---
-app.get('/api/payments', async (req, res) => {
+// --- SALARY DEDUCTIONS API ---
+app.get('/api/deductions', async (req, res) => {
   const { rows } = await query(
-    `SELECT p.*, w.name AS worker_name
-       FROM payments p
-       JOIN workers w ON w.id = p.worker_id
-       ORDER BY p.date DESC, p.id DESC`
+    `SELECT d.*, w.name AS worker_name
+       FROM salary_deductions d
+       JOIN workers w ON w.id = d.worker_id
+       ORDER BY d.date DESC, d.id DESC`
   );
   res.json(rows);
 });
 
-app.post('/api/payments', async (req, res) => {
-  const { worker_id, amount, date, mode = 'Cash', note = '' } = req.body;
-  if (!worker_id || !amount || !date) {
-    return res.status(400).json({ error: 'worker_id, amount, and date are required' });
+app.post('/api/deductions', async (req, res) => {
+  const { worker_id, amount, date, note = '' } = req.body || {};
+  const workerId = Number(worker_id);
+  const deductionAmount = Number(amount);
+  const parsedDate = typeof date === 'string' ? new Date(`${date}T00:00:00.000Z`) : null;
+  if (
+    !Number.isInteger(workerId) ||
+    workerId <= 0 ||
+    !Number.isInteger(deductionAmount) ||
+    deductionAmount <= 0 ||
+    !date ||
+    !parsedDate ||
+    Number.isNaN(parsedDate.getTime()) ||
+    parsedDate.toISOString().slice(0, 10) !== date ||
+    typeof note !== 'string' ||
+    note.length > 500
+  ) {
+    return res.status(400).json({ error: 'Worker, positive amount, valid date, and short note are required.' });
   }
+
+  const workerResult = await query('SELECT id FROM workers WHERE id = $1', [workerId]);
+  if (!workerResult.rows[0]) return res.status(404).json({ error: 'Worker not found' });
+
   const { rows } = await query(
-    'INSERT INTO payments (worker_id, amount, date, mode, note) VALUES ($1, $2, $3, $4, $5) RETURNING id',
-    [worker_id, Number(amount), date, mode, note]
+    'INSERT INTO salary_deductions (worker_id, amount, date, note) VALUES ($1, $2, $3, $4) RETURNING id',
+    [workerId, deductionAmount, date, note.trim()]
   );
   res.status(201).json({ id: rows[0].id });
 });
 
-app.delete('/api/payments/:id', async (req, res) => {
-  await query('DELETE FROM payments WHERE id = $1', [req.params.id]);
+app.delete('/api/deductions/:id', async (req, res) => {
+  const result = await query('DELETE FROM salary_deductions WHERE id = $1', [req.params.id]);
+  if (result.rowCount === 0) return res.status(404).json({ error: 'Deduction not found' });
   res.json({ success: true });
 });
 
@@ -476,35 +520,19 @@ app.get('/api/summary', async (req, res) => {
   const daysMap = {};
   for (const r of attAggResult.rows) daysMap[r.worker_id] = Number(r.days || 0);
 
-  const payAggResult = await query(
-    'SELECT worker_id, SUM(amount) AS paid FROM payments GROUP BY worker_id'
-  );
-  const paidMap = {};
-  for (const r of payAggResult.rows) paidMap[r.worker_id] = Number(r.paid || 0);
-
   const todayPresentResult = await query(
     "SELECT COUNT(*) AS cnt FROM attendance WHERE date = $1 AND status IN ('P', 'H')",
     [today]
   );
 
-  let totalEarned = 0;
-  let totalPaid = 0;
   const workerSummaries = workersResult.rows.map((w) => {
     const days = daysMap[w.id] || 0;
-    const earned = days * Number(w.rate);
-    const paid = paidMap[w.id] || 0;
-    const due = earned - paid;
-    totalEarned += earned;
-    totalPaid += paid;
-    return { ...w, days, earned, paid, due };
+    return { ...w, days };
   });
 
   res.json({
     totalWorkers: workersResult.rows.length,
     presentToday: Number(todayPresentResult.rows[0].cnt || 0),
-    totalEarned,
-    totalPaid,
-    balanceDue: totalEarned - totalPaid,
     workers: workerSummaries,
   });
 });

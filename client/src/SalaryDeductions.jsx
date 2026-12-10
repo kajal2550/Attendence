@@ -1,0 +1,270 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowLeft, CalendarDays, Trash2, Wallet } from 'lucide-react';
+
+const todayISO = () => {
+  const date = new Date();
+  const offset = date.getTimezoneOffset();
+  return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 10);
+};
+
+const formatINR = (amount) => '₹' + Number(amount || 0).toLocaleString('en-IN');
+
+export default function SalaryDeductions() {
+  const navigate = useNavigate();
+  const [workers, setWorkers] = useState([]);
+  const [deductions, setDeductions] = useState([]);
+  const [form, setForm] = useState({
+    worker_id: '',
+    amount: '',
+    date: todayISO(),
+    note: '',
+  });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const loadData = useCallback(async () => {
+    const [workersResponse, deductionsResponse] = await Promise.all([
+      fetch('/api/workers'),
+      fetch('/api/deductions'),
+    ]);
+    if (!workersResponse.ok || !deductionsResponse.ok) {
+      throw new Error('Data load nahi hua. Page refresh karke try karein.');
+    }
+
+    const [workerRows, deductionRows] = await Promise.all([
+      workersResponse.json(),
+      deductionsResponse.json(),
+    ]);
+    setWorkers(workerRows);
+    setDeductions(deductionRows);
+    setForm((current) => ({
+      ...current,
+      worker_id: current.worker_id || String(workerRows[0]?.id || ''),
+    }));
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    loadData()
+      .catch((loadError) => {
+        if (active) setError(loadError.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [loadData]);
+
+  const saveDeduction = async (event) => {
+    event.preventDefault();
+    setError('');
+    setNotice('');
+    setSaving(true);
+
+    try {
+      const response = await fetch('/api/deductions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Deduction save nahi hui.');
+
+      setForm((current) => ({ ...current, amount: '', note: '', date: todayISO() }));
+      setNotice('Salary deduction save ho gayi.');
+      try {
+        await loadData();
+      } catch (refreshError) {
+        setError(`Deduction save ho gayi, lekin history refresh nahi hui: ${refreshError.message}`);
+      }
+    } catch (saveError) {
+      setError(saveError.message || 'Deduction save nahi hui. Dobara try karein.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deleteDeduction = async (deduction) => {
+    if (!confirm(`${deduction.worker_name} ki ${formatINR(deduction.amount)} deduction delete karein?`)) {
+      return;
+    }
+    setError('');
+    setNotice('');
+
+    try {
+      const response = await fetch(`/api/deductions/${deduction.id}`, { method: 'DELETE' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Deduction delete nahi hui.');
+      setNotice('Deduction delete ho gayi.');
+      try {
+        await loadData();
+      } catch (refreshError) {
+        setError(`Deduction delete ho gayi, lekin history refresh nahi hui: ${refreshError.message}`);
+      }
+    } catch (deleteError) {
+      setError(deleteError.message || 'Deduction delete nahi hui. Dobara try karein.');
+    }
+  };
+
+  const totalDeductions = deductions.reduce((total, item) => total + Number(item.amount || 0), 0);
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center gap-3">
+        <button
+          onClick={() => navigate('/')}
+          className="rounded-xl border border-slate-200 bg-white p-2.5 hover:bg-slate-50"
+          aria-label="Back to dashboard"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </button>
+        <div>
+          <h1 className="text-2xl font-extrabold">Salary Deduction</h1>
+          <p className="text-sm text-slate-500">Worker-wise deduction records</p>
+        </div>
+      </div>
+
+      <form
+        onSubmit={saveDeduction}
+        className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+      >
+        <h2 className="flex items-center gap-2 text-lg font-bold">
+          <Wallet className="h-5 w-5 text-rose-600" />
+          Add Deduction
+        </h2>
+
+        {workers.length === 0 && !loading ? (
+          <p className="text-sm text-slate-500">Pehle Workers List mein worker add karein.</p>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label className="text-sm font-semibold text-slate-600">
+                Worker
+                <select
+                  required
+                  value={form.worker_id}
+                  onChange={(event) => setForm({ ...form, worker_id: event.target.value })}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 font-normal"
+                >
+                  {workers.map((worker) => (
+                    <option key={worker.id} value={worker.id}>
+                      {worker.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="text-sm font-semibold text-slate-600">
+                Deduction Amount (₹)
+                <input
+                  type="number"
+                  required
+                  min="1"
+                  step="1"
+                  value={form.amount}
+                  onChange={(event) => setForm({ ...form, amount: event.target.value })}
+                  placeholder="e.g. 500"
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 font-normal"
+                />
+              </label>
+
+              <label className="text-sm font-semibold text-slate-600">
+                Date
+                <span className="relative mt-1 block">
+                  <CalendarDays className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                  <input
+                    type="date"
+                    required
+                    value={form.date}
+                    onChange={(event) => setForm({ ...form, date: event.target.value })}
+                    className="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 font-normal"
+                  />
+                </span>
+              </label>
+
+              <label className="text-sm font-semibold text-slate-600">
+                Reason / Note (optional)
+                <input
+                  maxLength="500"
+                  value={form.note}
+                  onChange={(event) => setForm({ ...form, note: event.target.value })}
+                  placeholder="Reason for deduction"
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 font-normal"
+                />
+              </label>
+            </div>
+
+            <button
+              type="submit"
+              disabled={saving || loading}
+              className="rounded-xl bg-rose-600 px-5 py-2.5 font-semibold text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {saving ? 'Saving...' : 'Save Deduction'}
+            </button>
+          </>
+        )}
+      </form>
+
+      {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+      {notice && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</p>}
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-bold">Deduction History</h2>
+          <p className="text-sm font-bold text-rose-700">
+            Total: {formatINR(totalDeductions)}
+          </p>
+        </div>
+
+        {loading ? (
+          <p className="py-6 text-center text-sm text-slate-500">Loading deductions...</p>
+        ) : deductions.length === 0 ? (
+          <p className="py-6 text-center text-sm text-slate-500">Abhi koi deduction record nahi hai.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                  <th className="px-3 py-3">Worker</th>
+                  <th className="px-3 py-3">Date</th>
+                  <th className="px-3 py-3">Reason</th>
+                  <th className="px-3 py-3 text-right">Amount</th>
+                  <th className="px-3 py-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {deductions.map((deduction) => (
+                  <tr key={deduction.id} className="border-b border-slate-100 last:border-0">
+                    <td className="px-3 py-3 font-semibold">{deduction.worker_name}</td>
+                    <td className="px-3 py-3">{deduction.date}</td>
+                    <td className="px-3 py-3">{deduction.note || '—'}</td>
+                    <td className="px-3 py-3 text-right font-bold text-rose-700">
+                      {formatINR(deduction.amount)}
+                    </td>
+                    <td className="px-3 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => deleteDeduction(deduction)}
+                        className="rounded-lg p-2 text-rose-600 hover:bg-rose-50"
+                        aria-label={`Delete ${deduction.worker_name} deduction`}
+                        title="Delete deduction"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

@@ -260,14 +260,6 @@ export default function WorkerDetail() {
           </table>
         </div>
 
-        <div className="flex justify-center mt-5">
-          <button
-            onClick={() => navigate(`/worker/${id}/payment`)}
-            className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition cursor-pointer"
-          >
-            Payment
-          </button>
-        </div>
       </div>
     </div>
   );

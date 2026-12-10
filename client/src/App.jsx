@@ -4,6 +4,7 @@ import {
   Routes,
   Route,
   NavLink,
+  Navigate,
   useNavigate,
 } from 'react-router-dom';
 import {
@@ -11,7 +12,6 @@ import {
   LayoutDashboard,
   Users,
   CalendarCheck,
-  IndianRupee,
   Wallet,
   Plus,
   CheckCircle2,
@@ -31,7 +31,7 @@ import {
   LogOut,
 } from 'lucide-react';
 import WorkerDetail from './WorkerDetail.jsx';
-import WorkerPayment from './WorkerPayment.jsx';
+import SalaryDeductions from './SalaryDeductions.jsx';
 
 const todayISO = () => {
   const d = new Date();
@@ -181,22 +181,16 @@ function AppContent({ onLogout }) {
   const [summary, setSummary] = useState({
     totalWorkers: 0,
     presentToday: 0,
-    totalEarned: 0,
-    totalPaid: 0,
-    balanceDue: 0,
     workers: [],
   });
 
   const [attDate, setAttDate] = useState(todayISO());
   const [attendanceMap, setAttendanceMap] = useState({});
-  const [payments, setPayments] = useState([]);
-  const [paymentFilter, setPaymentFilter] = useState('all');
 
   const [regMonth, setRegMonth] = useState(currentMonthISO());
   const [monthRows, setMonthRows] = useState([]);
 
   const [workerModal, setWorkerModal] = useState(null);
-  const [paymentModal, setPaymentModal] = useState(null);
   const [toast, setToast] = useState('');
   const [darkMode, setDarkMode] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -235,12 +229,6 @@ function AppContent({ onLogout }) {
     setAttendanceMap(data);
   }, []);
 
-  const fetchPayments = useCallback(async () => {
-    const res = await fetch('/api/payments');
-    const data = await res.json();
-    setPayments(data);
-  }, []);
-
   const fetchMonthRegister = useCallback(async (month) => {
     const res = await fetch(`/api/attendance/month?month=${month}`);
     const data = await res.json();
@@ -249,8 +237,7 @@ function AppContent({ onLogout }) {
 
   useEffect(() => {
     fetchSummary();
-    fetchPayments();
-  }, [fetchSummary, fetchPayments]);
+  }, [fetchSummary]);
 
   useEffect(() => {
     fetchAttendance(attDate);
@@ -324,35 +311,8 @@ function AppContent({ onLogout }) {
     if (!confirm('Kya aap is worker ko remove karna chahte hain?')) return;
     await fetch(`/api/workers/${id}`, { method: 'DELETE' });
     fetchSummary();
-    fetchPayments();
     showToast('Worker remove ho gaya');
   };
-
-  const savePayment = async (e) => {
-    e.preventDefault();
-    await fetch('/api/payments', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(paymentModal),
-    });
-    setPaymentModal(null);
-    fetchSummary();
-    fetchPayments();
-    showToast('Payment save ho gaya!');
-  };
-
-  const deletePayment = async (id) => {
-    if (!confirm('Is payment entry ko delete karein?')) return;
-    await fetch(`/api/payments/${id}`, { method: 'DELETE' });
-    fetchSummary();
-    fetchPayments();
-    showToast('Payment delete ho gaya');
-  };
-
-  const filteredPayments =
-    paymentFilter === 'all'
-      ? payments
-      : payments.filter((p) => String(p.worker_id) === String(paymentFilter));
 
   const [regYear, regMon] = regMonth.split('-').map(Number);
   const daysInMonth = new Date(regYear, regMon, 0).getDate();
@@ -549,7 +509,7 @@ function AppContent({ onLogout }) {
                     <div className="text-white">
                       <h1 className="text-3xl font-extrabold md:text-4xl">Painter Khata</h1>
                       <p className="mt-1 text-sm text-slate-200 md:text-base">
-                        Aaj ka hisaab, workers ki haazri aur payment register
+                        Workers ki haazri aur salary deductions
                       </p>
                     </div>
 
@@ -597,7 +557,7 @@ function AppContent({ onLogout }) {
                       </button>
 
                       <button
-                        onClick={() => navigate('/payments')}
+                        onClick={() => navigate('/deductions')}
                         className="cursor-pointer rounded-2xl border-[5px] border-blue-600 bg-white/95 p-4 text-left shadow-sm backdrop-blur-sm transition hover:border-blue-700"
                       >
                         <Wallet className="mb-1.5 h-5 w-5 text-rose-600" />
@@ -737,148 +697,9 @@ function AppContent({ onLogout }) {
               }
             />
 
-            {/* PAGE 3: PAYMENTS & HISAAB */}
-            <Route
-              path="/payments"
-              element={
-                <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-                    <h2 className="text-lg font-bold">Worker Payment &amp; Balance (Hisaab)</h2>
-                    <button
-                      onClick={() =>
-                        setPaymentModal({
-                          worker_id: summary.workers[0]?.id || '',
-                          amount: '',
-                          date: todayISO(),
-                          mode: 'Cash',
-                          note: '',
-                        })
-                      }
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer"
-                    >
-                      <Plus className="w-4 h-4" /> Give Payment
-                    </button>
-                  </div>
-
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm text-left border-collapse">
-                      <thead>
-                        <tr className="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
-                          <th className="py-3 px-3">Worker</th>
-                          <th className="py-3 px-3">Rate</th>
-                          <th className="py-3 px-3">Days</th>
-                          <th className="py-3 px-3">Earned</th>
-                          <th className="py-3 px-3">Paid</th>
-                          <th className="py-3 px-3">Balance Due</th>
-                          <th className="py-3 px-3">Action</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {summary.workers.map((w) => (
-                          <tr key={w.id} className="border-b border-slate-100 hover:bg-slate-50/60">
-                            <td className="py-3 px-3 font-semibold">
-                              <button
-                                onClick={() => navigate(`/worker/${w.id}`)}
-                                className="hover:text-blue-600 hover:underline cursor-pointer"
-                              >
-                                {w.name}
-                              </button>
-                            </td>
-                            <td className="py-3 px-3">{formatINR(w.rate)}</td>
-                            <td className="py-3 px-3">{w.days}</td>
-                            <td className="py-3 px-3">{formatINR(w.earned)}</td>
-                            <td className="py-3 px-3">{formatINR(w.paid)}</td>
-                            <td
-                              className={`py-3 px-3 font-bold ${
-                                w.due > 0 ? 'text-rose-600' : 'text-emerald-600'
-                              }`}
-                            >
-                              {formatINR(w.due)}
-                            </td>
-                            <td className="py-3 px-3">
-                              <div className="flex items-center gap-2">
-                                <button
-                                  onClick={() =>
-                                    setPaymentModal({
-                                      worker_id: w.id,
-                                      amount: '',
-                                      date: todayISO(),
-                                      mode: 'Cash',
-                                      note: '',
-                                    })
-                                  }
-                                  className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
-                                >
-                                  + Pay
-                                </button>
-                                <button
-                                  onClick={() => navigate(`/worker/${w.id}/payment`)}
-                                  className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer"
-                                >
-                                  Deduct
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  <div className="mt-7 pt-5 border-t border-slate-200">
-                    <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                      <h3 className="font-bold text-base">Recent Payment Entries</h3>
-                      <select
-                        value={paymentFilter}
-                        onChange={(e) => setPaymentFilter(e.target.value)}
-                        className="px-3 py-2 rounded-xl border border-slate-200 text-sm"
-                      >
-                        <option value="all">All Workers</option>
-                        {summary.workers.map((w) => (
-                          <option key={w.id} value={w.id}>
-                            {w.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {filteredPayments.length === 0 ? (
-                      <div className="text-center py-8 text-slate-400 text-sm">
-                        Abhi tak koi payment entry nahi hai.
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        {filteredPayments.map((p) => (
-                          <div
-                            key={p.id}
-                            className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50"
-                          >
-                            <div>
-                              <div className="font-semibold text-sm">{p.worker_name}</div>
-                              <div className="text-xs text-slate-500">
-                                {p.date} • {p.mode}
-                                {p.note ? ` • ${p.note}` : ''}
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-3">
-                              <span className="font-bold text-emerald-600">
-                                {formatINR(p.amount)}
-                              </span>
-                              <button
-                                onClick={() => deletePayment(p.id)}
-                                className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              }
-            />
+            {/* PAGE 3: SALARY DEDUCTIONS */}
+            <Route path="/deductions" element={<SalaryDeductions />} />
+            <Route path="/payments" element={<Navigate to="/deductions" replace />} />
 
             {/* PAGE 4: WORKERS LIST */}
             <Route
@@ -1022,7 +843,7 @@ function AppContent({ onLogout }) {
 
             {/* PAGE 6: WORKER INDIVIDUAL ATTENDANCE DETAIL */}
             <Route path="/worker/:id" element={<WorkerDetail />} />
-            <Route path="/worker/:id/payment" element={<WorkerPayment />} />
+            <Route path="/worker/:id/payment" element={<Navigate to="/deductions" replace />} />
           </Routes>
         </main>
       </div>
@@ -1114,122 +935,6 @@ function AppContent({ onLogout }) {
                   className="px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold cursor-pointer"
                 >
                   Save Worker
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: RECORD PAYMENT */}
-      {paymentModal && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/50 p-4">
-          <div className="bg-white rounded-2xl w-full max-w-md p-6 shadow-xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold">Record Payment (Paisa Diya)</h3>
-              <button
-                onClick={() => setPaymentModal(null)}
-                className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <form onSubmit={savePayment} className="space-y-3.5">
-              <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">
-                  Select Worker *
-                </label>
-                <select
-                  required
-                  value={paymentModal.worker_id}
-                  onChange={(e) =>
-                    setPaymentModal({ ...paymentModal, worker_id: e.target.value })
-                  }
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
-                >
-                  {summary.workers.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-500 mb-1">
-                    Amount (₹) *
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    min="1"
-                    value={paymentModal.amount}
-                    onChange={(e) =>
-                      setPaymentModal({ ...paymentModal, amount: e.target.value })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
-                    placeholder="1000"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-500 mb-1">
-                    Date *
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={paymentModal.date}
-                    onChange={(e) =>
-                      setPaymentModal({ ...paymentModal, date: e.target.value })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-500 mb-1">
-                    Mode
-                  </label>
-                  <select
-                    value={paymentModal.mode}
-                    onChange={(e) =>
-                      setPaymentModal({ ...paymentModal, mode: e.target.value })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
-                  >
-                    <option value="Cash">Cash</option>
-                    <option value="UPI / PhonePe">UPI / PhonePe</option>
-                    <option value="Bank Transfer">Bank Transfer</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-500 mb-1">
-                    Note
-                  </label>
-                  <input
-                    value={paymentModal.note}
-                    onChange={(e) =>
-                      setPaymentModal({ ...paymentModal, note: e.target.value })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
-                    placeholder="Kharchi / Hafta"
-                  />
-                </div>
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setPaymentModal(null)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold cursor-pointer"
-                >
-                  Save Payment
                 </button>
               </div>
             </form>
