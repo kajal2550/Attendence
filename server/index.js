@@ -1,16 +1,34 @@
 const express = require('express');
-const cors = require('cors');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
 const path = require('path');
+const { rateLimit } = require('express-rate-limit');
 const { DatabaseSync } = require('node:sqlite');
 
 const app = express();
-const PORT = 5000;
+const PORT = Number(process.env.PORT) || 5000;
+const AUTH_ENABLED = process.env.NODE_ENV === 'production';
+const ADMIN_USERNAME = process.env.ADMIN_USERNAME || '';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
+const SESSION_SECRET = process.env.SESSION_SECRET || '';
+const SESSION_COOKIE = 'painter_khata_session';
+const SESSION_DURATION_SECONDS = 8 * 60 * 60;
 
-app.use(cors());
+if (
+  AUTH_ENABLED &&
+  (!ADMIN_USERNAME || ADMIN_PASSWORD.length < 12 || SESSION_SECRET.length < 32)
+) {
+  throw new Error(
+    'Production requires ADMIN_USERNAME, an ADMIN_PASSWORD of at least 12 characters, and a SESSION_SECRET of at least 32 characters.'
+  );
+}
+
+if (AUTH_ENABLED) app.set('trust proxy', 1);
+app.disable('x-powered-by');
 app.use(express.json());
 
 // Initialize SQLite database
-const db = new DatabaseSync(path.join(__dirname, 'khata.db'));
+const db = new DatabaseSync(process.env.DB_PATH || path.join(__dirname, 'khata.db'));
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS workers (
@@ -63,6 +81,111 @@ if (countRow.cnt === 0) {
     insert.run(...w);
   }
 }
+
+function safeEqual(value, expected) {
+  if (typeof value !== 'string') return false;
+  const actual = Buffer.from(value);
+  const expectedBuffer = Buffer.from(expected);
+  return actual.length === expectedBuffer.length &&
+    crypto.timingSafeEqual(actual, expectedBuffer);
+}
+
+function getSessionToken(req) {
+  const cookiePrefix = `${SESSION_COOKIE}=`;
+  const cookie = (req.headers.cookie || '')
+    .split(';')
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(cookiePrefix));
+  return cookie ? cookie.slice(cookiePrefix.length) : '';
+}
+
+function hasValidSession(req) {
+  if (!AUTH_ENABLED) return true;
+
+  const token = getSessionToken(req);
+  const [expiresAt, nonce, signature, ...extra] = token.split('.');
+  if (
+    extra.length ||
+    !/^\d+$/.test(expiresAt || '') ||
+    !/^[a-f0-9]{32}$/.test(nonce || '') ||
+    !signature
+  ) {
+    return false;
+  }
+
+  const payload = `${expiresAt}.${nonce}`;
+  const expectedSignature = crypto
+    .createHmac('sha256', SESSION_SECRET)
+    .update(payload)
+    .digest('base64url');
+  const actual = Buffer.from(signature);
+  const expected = Buffer.from(expectedSignature);
+  return Number(expiresAt) > Date.now() &&
+    actual.length === expected.length &&
+    crypto.timingSafeEqual(actual, expected);
+}
+
+function setSessionCookie(req, res, token, maxAge) {
+  const cookie = [
+    `${SESSION_COOKIE}=${token}`,
+    'HttpOnly',
+    'Path=/',
+    'SameSite=Lax',
+    `Max-Age=${maxAge}`,
+  ];
+  if (req.secure) cookie.push('Secure');
+  res.setHeader('Set-Cookie', cookie.join('; '));
+}
+
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok' });
+});
+
+const loginRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => !AUTH_ENABLED,
+});
+
+app.get('/api/auth/session', (req, res) => {
+  if (hasValidSession(req)) return res.json({ authenticated: true });
+  return res.status(401).json({ error: 'Login required' });
+});
+
+app.post('/api/auth/login', loginRateLimit, (req, res) => {
+  if (!AUTH_ENABLED) return res.json({ authenticated: true });
+
+  const { username, password } = req.body || {};
+  if (!safeEqual(username, ADMIN_USERNAME) || !safeEqual(password, ADMIN_PASSWORD)) {
+    return res.status(401).json({ error: 'Username ya password galat hai.' });
+  }
+
+  const expiresAt = Date.now() + SESSION_DURATION_SECONDS * 1000;
+  const payload = `${expiresAt}.${crypto.randomBytes(16).toString('hex')}`;
+  const signature = crypto
+    .createHmac('sha256', SESSION_SECRET)
+    .update(payload)
+    .digest('base64url');
+  setSessionCookie(req, res, `${payload}.${signature}`, SESSION_DURATION_SECONDS);
+  return res.json({ authenticated: true });
+});
+
+app.post('/api/auth/logout', (req, res) => {
+  setSessionCookie(req, res, '', 0);
+  res.json({ authenticated: false });
+});
+
+app.use('/api', (req, res, next) => {
+  if (hasValidSession(req)) return next();
+  return res.status(401).json({ error: 'Login required' });
+});
 
 // --- WORKERS API ---
 app.get('/api/workers', (req, res) => {
@@ -266,6 +389,17 @@ app.get('/api/summary', (req, res) => {
   });
 });
 
+const clientBuildPath = path.join(__dirname, '..', 'client', 'dist');
+if (fs.existsSync(clientBuildPath)) {
+  app.use(express.static(clientBuildPath));
+  app.get('/{*path}', (req, res, next) => {
+    if (req.path.startsWith('/api/')) return next();
+    return res.sendFile(path.join(clientBuildPath, 'index.html'), (error) => {
+      if (error) next(error);
+    });
+  });
+}
+
 app.listen(PORT, () => {
-  console.log(`Painter Khata SQLite server running on http://localhost:${PORT}`);
+  console.log(`Painter Khata server listening on port ${PORT}`);
 });

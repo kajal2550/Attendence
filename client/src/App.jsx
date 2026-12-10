@@ -28,6 +28,7 @@ import {
   Bell,
   Sun,
   Moon,
+  LogOut,
 } from 'lucide-react';
 import WorkerDetail from './WorkerDetail.jsx';
 import WorkerPayment from './WorkerPayment.jsx';
@@ -41,7 +42,122 @@ const todayISO = () => {
 const currentMonthISO = () => todayISO().slice(0, 7);
 const formatINR = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
 
-function AppContent() {
+function AuthGate({ children }) {
+  const [authenticated, setAuthenticated] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/auth/session')
+      .then((response) => {
+        if (active) setAuthenticated(response.ok);
+      })
+      .catch(() => {
+        if (active) setError('Server se connection nahi ho paaya. Refresh karke try karein.');
+      })
+      .finally(() => {
+        if (active) setCheckingSession(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const login = async (event) => {
+    event.preventDefault();
+    setError('');
+
+    try {
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        setError(result.error || 'Login nahi ho paaya.');
+        return;
+      }
+
+      setAuthenticated(true);
+      setPassword('');
+    } catch {
+      setError('Server se connection nahi ho paaya. Dobara try karein.');
+    }
+  };
+
+  const logout = async () => {
+    const response = await fetch('/api/auth/logout', { method: 'POST' });
+    if (!response.ok) throw new Error('Logout nahi ho paaya. Dobara try karein.');
+    setAuthenticated(false);
+    setPassword('');
+  };
+
+  if (checkingSession) {
+    return (
+      <div className="min-h-screen grid place-items-center bg-slate-100 text-slate-600">
+        Loading Painter Khata...
+      </div>
+    );
+  }
+
+  if (authenticated) return children(logout);
+
+  return (
+    <div className="min-h-screen grid place-items-center bg-slate-100 p-4">
+      <form
+        onSubmit={login}
+        className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-xl"
+      >
+        <div className="mb-5 flex items-center gap-3">
+          <div className="grid h-11 w-11 place-items-center rounded-xl bg-blue-600 text-white">
+            <Paintbrush className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="text-xl font-extrabold text-slate-900">Painter Khata</h1>
+            <p className="text-sm text-slate-500">Admin login</p>
+          </div>
+        </div>
+        <label className="mb-1 block text-sm font-semibold text-slate-700" htmlFor="admin-username">
+          Username
+        </label>
+        <input
+          id="admin-username"
+          value={username}
+          onChange={(event) => setUsername(event.target.value)}
+          autoComplete="username"
+          required
+          className="mb-4 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+        />
+        <label className="mb-1 block text-sm font-semibold text-slate-700" htmlFor="admin-password">
+          Password
+        </label>
+        <input
+          id="admin-password"
+          type="password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          autoComplete="current-password"
+          required
+          className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+        />
+        {error && <p className="mt-3 text-sm text-rose-600">{error}</p>}
+        <button
+          type="submit"
+          className="mt-5 w-full rounded-xl bg-blue-600 px-4 py-2.5 font-semibold text-white hover:bg-blue-700"
+        >
+          Login
+        </button>
+      </form>
+    </div>
+  );
+}
+
+function AppContent({ onLogout }) {
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -80,6 +196,14 @@ function AppContent() {
     setToast(msg);
     addNotif(msg);
     setTimeout(() => setToast(''), 2500);
+  };
+
+  const handleLogout = async () => {
+    try {
+      await onLogout();
+    } catch (logoutError) {
+      showToast(logoutError.message);
+    }
   };
 
   const fetchSummary = useCallback(async () => {
@@ -347,6 +471,14 @@ function AppContent() {
               <Plus className="w-4 h-4" /> Add Worker
             </button>
             <button
+              onClick={handleLogout}
+              className="hidden rounded-xl bg-white p-2 text-blue-600 transition hover:bg-blue-50 md:inline-flex"
+              aria-label="Logout"
+              title="Logout"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+            <button
               onClick={() => setSidebarOpen((v) => !v)}
               className="md:hidden p-2 rounded-lg bg-slate-800 text-slate-200"
             >
@@ -377,6 +509,13 @@ function AppContent() {
                 </NavLink>
               );
             })}
+            <button
+              onClick={handleLogout}
+              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:bg-slate-800"
+            >
+              <LogOut className="h-4 w-4" />
+              Logout
+            </button>
           </div>
         )}
       </header>
@@ -1082,7 +1221,7 @@ function AppContent() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AppContent />
+      <AuthGate>{(logout) => <AppContent onLogout={logout} />}</AuthGate>
     </BrowserRouter>
   );
 }
