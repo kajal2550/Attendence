@@ -15,6 +15,7 @@ export default function Payments() {
   const [workers, setWorkers] = useState([]);
   const [payments, setPayments] = useState([]);
   const [historyWorkerId, setHistoryWorkerId] = useState('');
+  const [calculationPreview, setCalculationPreview] = useState(null);
   const [calculation, setCalculation] = useState(null);
   const [form, setForm] = useState({
     worker_id: '',
@@ -66,36 +67,54 @@ export default function Payments() {
     };
   }, [loadData]);
 
-  const calculateSalary = async () => {
-    setError('');
-    setNotice('');
+  useEffect(() => {
+    let active = true;
     setCalculation(null);
-    if (!form.start_date || !form.end_date) {
-      setError('Salary calculate karne ke liye start aur end date select karein.');
-      return;
-    }
-    if (form.start_date > form.end_date) {
-      setError('Start date, end date se baad ki nahi ho sakti.');
-      return;
+    setCalculationPreview(null);
+    if (!form.worker_id || !form.start_date || !form.end_date || form.start_date > form.end_date) {
+      setCalculating(false);
+      return () => {
+        active = false;
+      };
     }
 
     setCalculating(true);
+    setError('');
+    const loadCalculationPreview = async () => {
+      try {
+        const params = new URLSearchParams({
+          worker_id: form.worker_id,
+          start_date: form.start_date,
+          end_date: form.end_date,
+        });
+        const response = await fetch(`/api/payments/calculate?${params}`);
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Attendance ya deduction load nahi hui.');
+        if (active) setCalculationPreview(result);
+      } catch (previewError) {
+        if (active) {
+          setError(previewError.message || 'Attendance ya deduction load nahi hui. Dobara try karein.');
+        }
+      } finally {
+        if (active) setCalculating(false);
+      }
+    };
+    loadCalculationPreview();
 
-    try {
-      const params = new URLSearchParams({
-        worker_id: form.worker_id,
-        start_date: form.start_date,
-        end_date: form.end_date,
-      });
-      const response = await fetch(`/api/payments/calculate?${params}`);
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Salary calculate nahi hui.');
-      setCalculation(result);
-    } catch (calculationError) {
-      setError(calculationError.message || 'Salary calculate nahi hui. Dobara try karein.');
-    } finally {
-      setCalculating(false);
+    return () => {
+      active = false;
+    };
+  }, [form.worker_id, form.start_date, form.end_date]);
+
+  const calculateSalary = () => {
+    setError('');
+    setNotice('');
+    if (!calculationPreview) {
+      setError('Attendance aur deductions load hone ka wait karein.');
+      return;
     }
+
+    setCalculation(calculationPreview);
   };
 
   const savePayment = async (event) => {
@@ -123,7 +142,11 @@ export default function Payments() {
       if (!response.ok) throw new Error(result.error || 'Payment save nahi hua.');
 
       setHistoryWorkerId(String(form.worker_id));
-      setForm((current) => ({ ...current, date: todayISO() }));
+      setForm((current) => ({
+        ...current,
+        start_date: todayISO(),
+        end_date: todayISO(),
+      }));
       setCalculation(null);
       setNotice('Payment record save ho gaya.');
       try {
@@ -211,6 +234,7 @@ export default function Payments() {
                   onChange={(event) => {
                     setForm({ ...form, worker_id: event.target.value });
                     setCalculation(null);
+                    setCalculationPreview(null);
                   }}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 font-normal"
                 >
@@ -235,6 +259,7 @@ export default function Payments() {
                       onChange={(event) => {
                         setForm({ ...form, start_date: event.target.value });
                         setCalculation(null);
+                        setCalculationPreview(null);
                       }}
                       className="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 font-normal"
                     />
@@ -252,6 +277,7 @@ export default function Payments() {
                       onChange={(event) => {
                         setForm({ ...form, end_date: event.target.value });
                         setCalculation(null);
+                        setCalculationPreview(null);
                       }}
                       className="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 font-normal"
                     />
@@ -268,15 +294,19 @@ export default function Payments() {
                   <div className="min-w-[145px] rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-center shadow-sm">
                     <p className="text-xs font-semibold text-slate-500">Total Present Days</p>
                     <p className="mt-1 font-extrabold text-slate-800">
-                      {calculation ? `${calculation.total_days} din` : '—'}
+                      {calculationPreview
+                        ? `${calculationPreview.total_days} din`
+                        : calculating
+                          ? 'Loading...'
+                          : '—'}
                     </p>
                   </div>
                   <span className="text-xl font-bold text-slate-500" aria-hidden="true">×</span>
                   <div className="min-w-[145px] rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-center shadow-sm">
                     <p className="text-xs font-semibold text-slate-500">Per Day Rate</p>
                     <p className="mt-1 font-extrabold text-slate-800">
-                      {calculation
-                        ? formatINR(calculation.daily_rate)
+                      {calculationPreview
+                        ? formatINR(calculationPreview.daily_rate)
                         : paymentWorker
                           ? formatINR(paymentWorker.rate)
                           : '—'}
@@ -286,7 +316,11 @@ export default function Payments() {
                   <div className="min-w-[145px] rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-center shadow-sm">
                     <p className="text-xs font-semibold text-slate-500">Deduction</p>
                     <p className="mt-1 font-extrabold text-rose-700">
-                      {calculation ? formatINR(calculation.deduction_amount) : '—'}
+                      {calculationPreview
+                        ? formatINR(calculationPreview.deduction_amount)
+                        : calculating
+                          ? 'Loading...'
+                          : '—'}
                     </p>
                   </div>
                 </div>
@@ -294,10 +328,10 @@ export default function Payments() {
                   <button
                     type="button"
                     onClick={calculateSalary}
-                    disabled={calculating || loading || !form.worker_id}
+                    disabled={calculating || loading || !form.worker_id || !calculationPreview}
                     className="rounded-xl bg-blue-600 px-5 py-2.5 font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    {calculating ? 'Calculating...' : 'Calculate'}
+                    Calculate
                   </button>
                 </div>
                 {calculation && (
