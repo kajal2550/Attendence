@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('path');
 const { rateLimit } = require('express-rate-limit');
 const { DatabaseSync } = require('node:sqlite');
+const { Pool } = require('pg');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
@@ -11,8 +12,13 @@ const AUTH_ENABLED = process.env.NODE_ENV === 'production';
 const ADMIN_USERNAME = process.env.ADMIN_USERNAME || '';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 const SESSION_SECRET = process.env.SESSION_SECRET || '';
+const DATABASE_URL = process.env.DATABASE_URL || '';
 const SESSION_COOKIE = 'painter_khata_session';
 const SESSION_DURATION_SECONDS = 8 * 60 * 60;
+
+if (AUTH_ENABLED && !DATABASE_URL) {
+  throw new Error('Production requires DATABASE_URL to connect to the persistent PostgreSQL database.');
+}
 
 if (
   AUTH_ENABLED &&
@@ -27,58 +33,111 @@ if (AUTH_ENABLED) app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use(express.json());
 
-// Initialize SQLite database
-const db = new DatabaseSync(process.env.DB_PATH || path.join(__dirname, 'khata.db'));
+const sqliteDb = DATABASE_URL
+  ? null
+  : new DatabaseSync(process.env.DB_PATH || path.join(__dirname, 'khata.db'));
+const pool = DATABASE_URL
+  ? new Pool({ connectionString: DATABASE_URL, max: 5, connectionTimeoutMillis: 10000 })
+  : null;
 
-db.exec(`
-  CREATE TABLE IF NOT EXISTS workers (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL,
-    phone TEXT DEFAULT '',
-    rate INTEGER NOT NULL DEFAULT 600,
-    role TEXT DEFAULT 'Wall Painter',
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP
-  );
+if (pool) {
+  pool.on('error', (error) => console.error('Unexpected PostgreSQL pool error:', error));
+}
 
-  CREATE TABLE IF NOT EXISTS attendance (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    worker_id INTEGER NOT NULL,
-    date TEXT NOT NULL,
-    status TEXT NOT NULL CHECK(status IN ('P', 'H', 'A')),
-    UNIQUE(worker_id, date),
-    FOREIGN KEY(worker_id) REFERENCES workers(id) ON DELETE CASCADE
-  );
+async function query(sql, params = []) {
+  if (pool) return pool.query(sql, params);
 
-  CREATE TABLE IF NOT EXISTS payments (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    worker_id INTEGER NOT NULL,
-    amount INTEGER NOT NULL,
-    date TEXT NOT NULL,
-    mode TEXT DEFAULT 'Cash',
-    note TEXT DEFAULT '',
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY(worker_id) REFERENCES workers(id) ON DELETE CASCADE
-  );
-`);
+  const sqliteSql = sql.replace(/\$(\d+)/g, '?$1');
+  const statement = sqliteDb.prepare(sqliteSql);
+  if (/^\s*(SELECT|WITH|PRAGMA)\b/i.test(sql) || /\bRETURNING\b/i.test(sql)) {
+    const rows = statement.all(...params);
+    return { rows, rowCount: rows.length };
+  }
 
-// Seed 10 default workers if table is empty
-const countRow = db.prepare('SELECT COUNT(*) AS cnt FROM workers').get();
-if (countRow.cnt === 0) {
-  const insert = db.prepare('INSERT INTO workers (name, phone, rate, role) VALUES (?, ?, ?, ?)');
-  const seedWorkers = [
-    ['Worker 01', '', 650, 'Wall Painter'],
-    ['Worker 02', '', 600, 'Putty & Primer'],
-    ['Worker 03', '', 600, 'Wall Painter'],
-    ['Worker 04', '', 700, 'Texture & Design'],
-    ['Worker 05', '', 550, 'Helper / Primer'],
-    ['Worker 06', '', 600, 'Wall Painter'],
-    ['Worker 07', '', 650, 'Exterior Painter'],
-    ['Worker 08', '', 550, 'Helper / Sanding'],
-    ['Worker 09', '', 700, 'Senior Painter'],
-    ['Worker 10', '', 600, 'Wall Painter'],
-  ];
-  for (const w of seedWorkers) {
-    insert.run(...w);
+  const result = statement.run(...params);
+  return { rows: [], rowCount: Number(result.changes) };
+}
+
+async function initializeDatabase() {
+  const schemas = DATABASE_URL
+    ? [
+        `CREATE TABLE IF NOT EXISTS workers (
+          id SERIAL PRIMARY KEY,
+          name TEXT NOT NULL,
+          phone TEXT DEFAULT '',
+          rate INTEGER NOT NULL DEFAULT 600,
+          role TEXT DEFAULT 'Wall Painter',
+          created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        )`,
+        `CREATE TABLE IF NOT EXISTS attendance (
+          id SERIAL PRIMARY KEY,
+          worker_id INTEGER NOT NULL REFERENCES workers(id) ON DELETE CASCADE,
+          date TEXT NOT NULL,
+          status TEXT NOT NULL CHECK(status IN ('P', 'H', 'A')),
+          UNIQUE(worker_id, date)
+        )`,
+        `CREATE TABLE IF NOT EXISTS payments (
+          id SERIAL PRIMARY KEY,
+          worker_id INTEGER NOT NULL REFERENCES workers(id) ON DELETE CASCADE,
+          amount INTEGER NOT NULL,
+          date TEXT NOT NULL,
+          mode TEXT DEFAULT 'Cash',
+          note TEXT DEFAULT '',
+          created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        )`,
+      ]
+    : [
+        `CREATE TABLE IF NOT EXISTS workers (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL,
+          phone TEXT DEFAULT '',
+          rate INTEGER NOT NULL DEFAULT 600,
+          role TEXT DEFAULT 'Wall Painter',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )`,
+        `CREATE TABLE IF NOT EXISTS attendance (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          worker_id INTEGER NOT NULL,
+          date TEXT NOT NULL,
+          status TEXT NOT NULL CHECK(status IN ('P', 'H', 'A')),
+          UNIQUE(worker_id, date),
+          FOREIGN KEY(worker_id) REFERENCES workers(id) ON DELETE CASCADE
+        )`,
+        `CREATE TABLE IF NOT EXISTS payments (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          worker_id INTEGER NOT NULL,
+          amount INTEGER NOT NULL,
+          date TEXT NOT NULL,
+          mode TEXT DEFAULT 'Cash',
+          note TEXT DEFAULT '',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY(worker_id) REFERENCES workers(id) ON DELETE CASCADE
+        )`,
+      ];
+
+  for (const schema of schemas) await query(schema);
+
+  const { rows } = await query('SELECT COUNT(*) AS cnt FROM workers');
+  if (Number(rows[0].cnt) === 0) {
+    const seedWorkers = [
+      ['Worker 01', '', 650, 'Wall Painter'],
+      ['Worker 02', '', 600, 'Putty & Primer'],
+      ['Worker 03', '', 600, 'Wall Painter'],
+      ['Worker 04', '', 700, 'Texture & Design'],
+      ['Worker 05', '', 550, 'Helper / Primer'],
+      ['Worker 06', '', 600, 'Wall Painter'],
+      ['Worker 07', '', 650, 'Exterior Painter'],
+      ['Worker 08', '', 550, 'Helper / Sanding'],
+      ['Worker 09', '', 700, 'Senior Painter'],
+      ['Worker 10', '', 600, 'Wall Painter'],
+    ];
+
+    for (const worker of seedWorkers) {
+      await query(
+        'INSERT INTO workers (name, phone, rate, role) VALUES ($1, $2, $3, $4)',
+        worker
+      );
+    }
   }
 }
 
@@ -188,74 +247,81 @@ app.use('/api', (req, res, next) => {
 });
 
 // --- WORKERS API ---
-app.get('/api/workers', (req, res) => {
-  const rows = db.prepare('SELECT * FROM workers ORDER BY id ASC').all();
+app.get('/api/workers', async (req, res) => {
+  const { rows } = await query('SELECT * FROM workers ORDER BY id ASC');
   res.json(rows);
 });
 
-app.post('/api/workers', (req, res) => {
+app.post('/api/workers', async (req, res) => {
   const { name, phone = '', rate = 600, role = 'Wall Painter' } = req.body;
   if (!name) return res.status(400).json({ error: 'Name is required' });
-  const info = db
-    .prepare('INSERT INTO workers (name, phone, rate, role) VALUES (?, ?, ?, ?)')
-    .run(name, phone, Number(rate), role);
-  const created = db.prepare('SELECT * FROM workers WHERE id = ?').get(info.lastInsertRowid);
-  res.status(201).json(created);
-});
-
-app.put('/api/workers/:id', (req, res) => {
-  const { name, phone = '', rate = 600, role = 'Wall Painter' } = req.body;
-  db.prepare('UPDATE workers SET name = ?, phone = ?, rate = ?, role = ? WHERE id = ?').run(
-    name,
-    phone,
-    Number(rate),
-    role,
-    req.params.id
+  const { rows } = await query(
+    'INSERT INTO workers (name, phone, rate, role) VALUES ($1, $2, $3, $4) RETURNING *',
+    [name, phone, Number(rate), role]
   );
-  const updated = db.prepare('SELECT * FROM workers WHERE id = ?').get(req.params.id);
-  res.json(updated);
+  res.status(201).json(rows[0]);
 });
 
-app.delete('/api/workers/:id', (req, res) => {
-  db.prepare('DELETE FROM workers WHERE id = ?').run(req.params.id);
+app.put('/api/workers/:id', async (req, res) => {
+  const { name, phone = '', rate = 600, role = 'Wall Painter' } = req.body;
+  const { rows } = await query(
+    'UPDATE workers SET name = $1, phone = $2, rate = $3, role = $4 WHERE id = $5 RETURNING *',
+    [name, phone, Number(rate), role, req.params.id]
+  );
+  if (!rows[0]) return res.status(404).json({ error: 'Worker not found' });
+  res.json(rows[0]);
+});
+
+app.delete('/api/workers/:id', async (req, res) => {
+  await query('DELETE FROM workers WHERE id = $1', [req.params.id]);
   res.json({ success: true });
 });
 
 // --- WORKER INDIVIDUAL ATTENDANCE & STATS ---
-app.get('/api/workers/:id/attendance', (req, res) => {
-  const worker = db.prepare('SELECT * FROM workers WHERE id = ?').get(req.params.id);
+app.get('/api/workers/:id/attendance', async (req, res) => {
+  const workerResult = await query('SELECT * FROM workers WHERE id = $1', [req.params.id]);
+  const worker = workerResult.rows[0];
   if (!worker) return res.status(404).json({ error: 'Worker not found' });
 
-  const records = db
-    .prepare('SELECT date, status FROM attendance WHERE worker_id = ? ORDER BY date DESC')
-    .all(req.params.id);
+  const recordsResult = await query(
+    'SELECT date, status FROM attendance WHERE worker_id = $1 ORDER BY date DESC',
+    [req.params.id]
+  );
 
-  const monthlySummary = db
-    .prepare(
-      `SELECT substr(date, 1, 7) AS month,
+  const monthlySummaryResult = await query(
+    `SELECT substr(date, 1, 7) AS month,
               SUM(CASE WHEN status = 'P' THEN 1 ELSE 0 END) AS present,
               SUM(CASE WHEN status = 'H' THEN 1 ELSE 0 END) AS half,
               SUM(CASE WHEN status = 'A' THEN 1 ELSE 0 END) AS absent,
-              SUM(CASE WHEN status = 'P' THEN 1 WHEN status = 'H' THEN 0.5 ELSE 0 END) AS totalDays
+              SUM(CASE WHEN status = 'P' THEN 1 WHEN status = 'H' THEN 0.5 ELSE 0 END) AS "totalDays"
        FROM attendance
-       WHERE worker_id = ?
+       WHERE worker_id = $1
        GROUP BY substr(date, 1, 7)
-       ORDER BY month DESC`
-    )
-    .all(req.params.id);
+       ORDER BY month DESC`,
+    [req.params.id]
+  );
 
-  const payRow = db
-    .prepare('SELECT COALESCE(SUM(amount), 0) AS paid FROM payments WHERE worker_id = ?')
-    .get(req.params.id);
+  const payResult = await query(
+    'SELECT COALESCE(SUM(amount), 0) AS paid FROM payments WHERE worker_id = $1',
+    [req.params.id]
+  );
+  const monthlySummary = monthlySummaryResult.rows.map((row) => ({
+    ...row,
+    present: Number(row.present || 0),
+    half: Number(row.half || 0),
+    absent: Number(row.absent || 0),
+    totalDays: Number(row.totalDays || 0),
+  }));
+  const payRow = payResult.rows[0];
 
-  const totalDays = monthlySummary.reduce((sum, m) => sum + (m.totalDays || 0), 0);
-  const totalEarned = totalDays * worker.rate;
-  const totalPaid = payRow.paid || 0;
+  const totalDays = monthlySummary.reduce((sum, month) => sum + month.totalDays, 0);
+  const totalEarned = totalDays * Number(worker.rate);
+  const totalPaid = Number(payRow.paid || 0);
 
   res.json({
     worker,
     monthlySummary,
-    records,
+    records: recordsResult.rows,
     totals: {
       totalDays,
       totalEarned,
@@ -266,112 +332,113 @@ app.get('/api/workers/:id/attendance', (req, res) => {
 });
 
 // --- ATTENDANCE API ---
-app.get('/api/attendance', (req, res) => {
+app.get('/api/attendance', async (req, res) => {
   const { date } = req.query;
   if (!date) return res.status(400).json({ error: 'date query param required' });
-  const rows = db.prepare('SELECT worker_id, status FROM attendance WHERE date = ?').all(date);
+  const { rows } = await query(
+    'SELECT worker_id, status FROM attendance WHERE date = $1',
+    [date]
+  );
   const map = {};
   for (const r of rows) map[r.worker_id] = r.status;
   res.json(map);
 });
 
-app.get('/api/attendance/month', (req, res) => {
+app.get('/api/attendance/month', async (req, res) => {
   const { month } = req.query; // YYYY-MM
   if (!month) return res.status(400).json({ error: 'month query param required' });
-  const rows = db
-    .prepare('SELECT worker_id, date, status FROM attendance WHERE date LIKE ?')
-    .all(`${month}-%`);
+  const { rows } = await query(
+    'SELECT worker_id, date, status FROM attendance WHERE date LIKE $1',
+    [`${month}-%`]
+  );
   res.json(rows);
 });
 
-app.post('/api/attendance', (req, res) => {
+app.post('/api/attendance', async (req, res) => {
   const { worker_id, date, status } = req.body;
-  db.prepare(
-    `INSERT INTO attendance (worker_id, date, status) VALUES (?, ?, ?)
-     ON CONFLICT(worker_id, date) DO UPDATE SET status = excluded.status`
-  ).run(worker_id, date, status);
-  res.json({ success: true });
-});
-
-app.post('/api/attendance/mark-all', (req, res) => {
-  const { date, status = 'P' } = req.body;
-  const workers = db.prepare('SELECT id FROM workers').all();
-  const stmt = db.prepare(
-    `INSERT INTO attendance (worker_id, date, status) VALUES (?, ?, ?)
-     ON CONFLICT(worker_id, date) DO UPDATE SET status = excluded.status`
+  await query(
+    `INSERT INTO attendance (worker_id, date, status) VALUES ($1, $2, $3)
+     ON CONFLICT(worker_id, date) DO UPDATE SET status = EXCLUDED.status`,
+    [worker_id, date, status]
   );
-  for (const w of workers) {
-    stmt.run(w.id, date, status);
-  }
   res.json({ success: true });
 });
 
-app.delete('/api/attendance', (req, res) => {
+app.post('/api/attendance/mark-all', async (req, res) => {
+  const { date, status = 'P' } = req.body;
+  await query(
+    `INSERT INTO attendance (worker_id, date, status)
+     SELECT id, $1, $2 FROM workers WHERE true
+     ON CONFLICT(worker_id, date) DO UPDATE SET status = EXCLUDED.status`,
+    [date, status]
+  );
+  res.json({ success: true });
+});
+
+app.delete('/api/attendance', async (req, res) => {
   const { worker_id, date } = req.body;
-  db.prepare('DELETE FROM attendance WHERE worker_id = ? AND date = ?').run(worker_id, date);
+  await query('DELETE FROM attendance WHERE worker_id = $1 AND date = $2', [worker_id, date]);
   res.json({ success: true });
 });
 
 // --- PAYMENTS API ---
-app.get('/api/payments', (req, res) => {
-  const rows = db
-    .prepare(
-      `SELECT p.*, w.name AS worker_name
+app.get('/api/payments', async (req, res) => {
+  const { rows } = await query(
+    `SELECT p.*, w.name AS worker_name
        FROM payments p
        JOIN workers w ON w.id = p.worker_id
        ORDER BY p.date DESC, p.id DESC`
-    )
-    .all();
+  );
   res.json(rows);
 });
 
-app.post('/api/payments', (req, res) => {
+app.post('/api/payments', async (req, res) => {
   const { worker_id, amount, date, mode = 'Cash', note = '' } = req.body;
   if (!worker_id || !amount || !date) {
     return res.status(400).json({ error: 'worker_id, amount, and date are required' });
   }
-  const info = db
-    .prepare('INSERT INTO payments (worker_id, amount, date, mode, note) VALUES (?, ?, ?, ?, ?)')
-    .run(worker_id, Number(amount), date, mode, note);
-  res.status(201).json({ id: info.lastInsertRowid });
+  const { rows } = await query(
+    'INSERT INTO payments (worker_id, amount, date, mode, note) VALUES ($1, $2, $3, $4, $5) RETURNING id',
+    [worker_id, Number(amount), date, mode, note]
+  );
+  res.status(201).json({ id: rows[0].id });
 });
 
-app.delete('/api/payments/:id', (req, res) => {
-  db.prepare('DELETE FROM payments WHERE id = ?').run(req.params.id);
+app.delete('/api/payments/:id', async (req, res) => {
+  await query('DELETE FROM payments WHERE id = $1', [req.params.id]);
   res.json({ success: true });
 });
 
 // --- SUMMARY / HISAAB API ---
-app.get('/api/summary', (req, res) => {
+app.get('/api/summary', async (req, res) => {
   const today = req.query.today || new Date().toISOString().slice(0, 10);
-  const workers = db.prepare('SELECT * FROM workers ORDER BY id ASC').all();
+  const workersResult = await query('SELECT * FROM workers ORDER BY id ASC');
 
-  const attAgg = db
-    .prepare(
-      `SELECT worker_id,
+  const attAggResult = await query(
+    `SELECT worker_id,
               SUM(CASE WHEN status = 'P' THEN 1 WHEN status = 'H' THEN 0.5 ELSE 0 END) AS days
        FROM attendance
        GROUP BY worker_id`
-    )
-    .all();
+  );
   const daysMap = {};
-  for (const r of attAgg) daysMap[r.worker_id] = r.days || 0;
+  for (const r of attAggResult.rows) daysMap[r.worker_id] = Number(r.days || 0);
 
-  const payAgg = db
-    .prepare('SELECT worker_id, SUM(amount) AS paid FROM payments GROUP BY worker_id')
-    .all();
+  const payAggResult = await query(
+    'SELECT worker_id, SUM(amount) AS paid FROM payments GROUP BY worker_id'
+  );
   const paidMap = {};
-  for (const r of payAgg) paidMap[r.worker_id] = r.paid || 0;
+  for (const r of payAggResult.rows) paidMap[r.worker_id] = Number(r.paid || 0);
 
-  const todayPresentRow = db
-    .prepare("SELECT COUNT(*) AS cnt FROM attendance WHERE date = ? AND status IN ('P', 'H')")
-    .get(today);
+  const todayPresentResult = await query(
+    "SELECT COUNT(*) AS cnt FROM attendance WHERE date = $1 AND status IN ('P', 'H')",
+    [today]
+  );
 
   let totalEarned = 0;
   let totalPaid = 0;
-  const workerSummaries = workers.map((w) => {
+  const workerSummaries = workersResult.rows.map((w) => {
     const days = daysMap[w.id] || 0;
-    const earned = days * w.rate;
+    const earned = days * Number(w.rate);
     const paid = paidMap[w.id] || 0;
     const due = earned - paid;
     totalEarned += earned;
@@ -380,8 +447,8 @@ app.get('/api/summary', (req, res) => {
   });
 
   res.json({
-    totalWorkers: workers.length,
-    presentToday: todayPresentRow.cnt || 0,
+    totalWorkers: workersResult.rows.length,
+    presentToday: Number(todayPresentResult.rows[0].cnt || 0),
     totalEarned,
     totalPaid,
     balanceDue: totalEarned - totalPaid,
@@ -400,6 +467,36 @@ if (fs.existsSync(clientBuildPath)) {
   });
 }
 
-app.listen(PORT, () => {
-  console.log(`Painter Khata server listening on port ${PORT}`);
+let server;
+
+initializeDatabase()
+  .then(() => {
+    server = app.listen(PORT, () => {
+      console.log(`Painter Khata server listening on port ${PORT}`);
+    });
+  })
+  .catch((error) => {
+    console.error('Database initialization failed:', error);
+    if (pool) {
+      pool.end().finally(() => {
+        process.exitCode = 1;
+      });
+    } else {
+      sqliteDb.close();
+      process.exitCode = 1;
+    }
+  });
+
+process.on('SIGTERM', () => {
+  if (!server) return;
+  server.close(() => {
+    if (pool) {
+      pool.end().catch((error) => {
+        console.error('Failed to close PostgreSQL pool:', error);
+        process.exitCode = 1;
+      });
+    } else {
+      sqliteDb.close();
+    }
+  });
 });
