@@ -462,14 +462,18 @@ app.delete('/api/attendance', async (req, res) => {
 // --- PAYMENTS API ---
 app.get('/api/payments/calculate', async (req, res) => {
   const workerId = Number(req.query.worker_id);
-  const month = req.query.month;
+  const startMonth = req.query.start_month;
+  const endMonth = req.query.end_month;
   if (
     !Number.isInteger(workerId) ||
     workerId <= 0 ||
-    typeof month !== 'string' ||
-    !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)
+    typeof startMonth !== 'string' ||
+    !/^\d{4}-(0[1-9]|1[0-2])$/.test(startMonth) ||
+    typeof endMonth !== 'string' ||
+    !/^\d{4}-(0[1-9]|1[0-2])$/.test(endMonth) ||
+    startMonth > endMonth
   ) {
-    return res.status(400).json({ error: 'Worker and a valid month are required.' });
+    return res.status(400).json({ error: 'Worker and a valid month range are required.' });
   }
 
   const workerResult = await query(
@@ -483,14 +487,14 @@ app.get('/api/payments/calculate', async (req, res) => {
     query(
       `SELECT SUM(CASE WHEN status = 'P' THEN 1 WHEN status = 'H' THEN 0.5 ELSE 0 END) AS total_days
        FROM attendance
-       WHERE worker_id = $1 AND date LIKE $2`,
-      [workerId, `${month}-%`]
+       WHERE worker_id = $1 AND substr(date, 1, 7) BETWEEN $2 AND $3`,
+      [workerId, startMonth, endMonth]
     ),
     query(
       `SELECT SUM(amount) AS total_deductions
        FROM salary_deductions
-       WHERE worker_id = $1 AND date LIKE $2`,
-      [workerId, `${month}-%`]
+       WHERE worker_id = $1 AND substr(date, 1, 7) BETWEEN $2 AND $3`,
+      [workerId, startMonth, endMonth]
     ),
   ]);
   const totalDays = Number(attendanceResult.rows[0].total_days || 0);
@@ -501,7 +505,8 @@ app.get('/api/payments/calculate', async (req, res) => {
   res.json({
     worker_id: worker.id,
     worker_name: worker.name,
-    month,
+    start_month: startMonth,
+    end_month: endMonth,
     total_days: totalDays,
     daily_rate: dailyRate,
     gross_amount: grossAmount,

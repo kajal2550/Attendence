@@ -15,7 +15,8 @@ export default function Payments() {
   const [workers, setWorkers] = useState([]);
   const [payments, setPayments] = useState([]);
   const [historyWorkerId, setHistoryWorkerId] = useState('');
-  const [calculationMonth, setCalculationMonth] = useState(todayISO().slice(0, 7));
+  const [calculationStartMonth, setCalculationStartMonth] = useState(todayISO().slice(0, 7));
+  const [calculationEndMonth, setCalculationEndMonth] = useState(todayISO().slice(0, 7));
   const [calculation, setCalculation] = useState(null);
   const [form, setForm] = useState({
     worker_id: '',
@@ -70,8 +71,12 @@ export default function Payments() {
     setError('');
     setNotice('');
     setCalculation(null);
-    if (!calculationMonth) {
-      setError('Salary calculate karne ke liye month select karein.');
+    if (!calculationStartMonth || !calculationEndMonth) {
+      setError('Salary calculate karne ke liye dono month select karein.');
+      return;
+    }
+    if (calculationStartMonth > calculationEndMonth) {
+      setError('Start month, end month se baad ka nahi ho sakta.');
       return;
     }
 
@@ -80,7 +85,8 @@ export default function Payments() {
     try {
       const params = new URLSearchParams({
         worker_id: form.worker_id,
-        month: calculationMonth,
+        start_month: calculationStartMonth,
+        end_month: calculationEndMonth,
       });
       const response = await fetch(`/api/payments/calculate?${params}`);
       const result = await response.json();
@@ -231,18 +237,30 @@ export default function Payments() {
               </label>
 
               <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-4 sm:col-span-2">
-                <h3 className="font-bold text-slate-800">Monthly Salary Calculation</h3>
+                <h3 className="font-bold text-slate-800">Salary Calculator</h3>
                 <p className="mt-1 text-sm text-slate-600">
-                  Attendance days (P = 1, H = 0.5) × saved rate/day − is month ki deductions
+                  Mahine ki range chunein. P = 1 din, H = 0.5 din.
                 </p>
                 <div className="mt-3 flex flex-wrap items-end gap-3">
                   <label className="text-sm font-semibold text-slate-600">
-                    Month
+                    From Month
                     <input
                       type="month"
-                      value={calculationMonth}
+                      value={calculationStartMonth}
                       onChange={(event) => {
-                        setCalculationMonth(event.target.value);
+                        setCalculationStartMonth(event.target.value);
+                        setCalculation(null);
+                      }}
+                      className="mt-1 block rounded-xl border border-slate-200 bg-white px-3 py-2 font-normal"
+                    />
+                  </label>
+                  <label className="text-sm font-semibold text-slate-600">
+                    To Month
+                    <input
+                      type="month"
+                      value={calculationEndMonth}
+                      onChange={(event) => {
+                        setCalculationEndMonth(event.target.value);
                         setCalculation(null);
                       }}
                       className="mt-1 block rounded-xl border border-slate-200 bg-white px-3 py-2 font-normal"
@@ -258,20 +276,40 @@ export default function Payments() {
                   </button>
                 </div>
                 {calculation && (
-                  <div className="mt-4 rounded-xl bg-white p-4 text-sm">
-                    <p>
-                      Haazri: <strong>{calculation.total_days} din</strong>
-                      {' × '}
-                      <strong>{formatINR(calculation.daily_rate)}/day</strong>
-                      {' = '}
-                      <strong>{formatINR(calculation.gross_amount)}</strong>
-                    </p>
-                    <p className="mt-1">
-                      Deduction: <strong>{formatINR(calculation.deduction_amount)}</strong>
-                    </p>
-                    <p className="mt-2 text-base font-extrabold text-emerald-700">
-                      Dene ka total: {formatINR(calculation.payable_amount)}
-                    </p>
+                  <div className="mt-4 space-y-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <div className="rounded-xl border border-slate-100 bg-white p-4">
+                        <p className="text-sm font-semibold text-slate-500">Total Present</p>
+                        <p className="mt-1 text-xl font-extrabold text-slate-800">
+                          {calculation.total_days} din
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-slate-100 bg-white p-4">
+                        <p className="text-sm font-semibold text-slate-500">Per Day Rate</p>
+                        <p className="mt-1 text-xl font-extrabold text-slate-800">
+                          {formatINR(calculation.daily_rate)}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-slate-100 bg-white p-4">
+                        <p className="text-sm font-semibold text-slate-500">Deduction</p>
+                        <p className="mt-1 text-xl font-extrabold text-rose-700">
+                          {formatINR(calculation.deduction_amount)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-white p-4">
+                      <p className="text-sm text-slate-600">
+                        Gross Salary: {calculation.total_days} din × {formatINR(calculation.daily_rate)} ={' '}
+                        {formatINR(calculation.gross_amount)}
+                      </p>
+                      <p className="mt-1 text-sm text-slate-600">
+                        {calculation.start_month} se {calculation.end_month} tak ki deduction:{' '}
+                        {formatINR(calculation.deduction_amount)}
+                      </p>
+                      <p className="mt-2 text-lg font-extrabold text-emerald-700">
+                        Total Salary: {formatINR(calculation.payable_amount)}
+                      </p>
+                    </div>
                   </div>
                 )}
               </div>
