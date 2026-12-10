@@ -15,6 +15,7 @@ const SESSION_SECRET = process.env.SESSION_SECRET || '';
 const DATABASE_URL = process.env.DATABASE_URL || '';
 const SESSION_COOKIE = 'painter_khata_session';
 const SESSION_DURATION_SECONDS = 8 * 60 * 60;
+const REMEMBERED_SESSION_DURATION_SECONDS = 30 * 24 * 60 * 60;
 
 if (AUTH_ENABLED && !DATABASE_URL) {
   throw new Error('Production requires DATABASE_URL to connect to the persistent PostgreSQL database.');
@@ -221,18 +222,21 @@ app.get('/api/auth/session', (req, res) => {
 app.post('/api/auth/login', loginRateLimit, (req, res) => {
   if (!AUTH_ENABLED) return res.json({ authenticated: true });
 
-  const { username, password } = req.body || {};
+  const { username, password, rememberDevice } = req.body || {};
   if (!safeEqual(username, ADMIN_USERNAME) || !safeEqual(password, ADMIN_PASSWORD)) {
     return res.status(401).json({ error: 'Username ya password galat hai.' });
   }
 
-  const expiresAt = Date.now() + SESSION_DURATION_SECONDS * 1000;
+  const sessionDurationSeconds = rememberDevice === true
+    ? REMEMBERED_SESSION_DURATION_SECONDS
+    : SESSION_DURATION_SECONDS;
+  const expiresAt = Date.now() + sessionDurationSeconds * 1000;
   const payload = `${expiresAt}.${crypto.randomBytes(16).toString('hex')}`;
   const signature = crypto
     .createHmac('sha256', SESSION_SECRET)
     .update(payload)
     .digest('base64url');
-  setSessionCookie(req, res, `${payload}.${signature}`, SESSION_DURATION_SECONDS);
+  setSessionCookie(req, res, `${payload}.${signature}`, sessionDurationSeconds);
   return res.json({ authenticated: true });
 });
 

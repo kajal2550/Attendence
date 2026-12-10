@@ -47,6 +47,7 @@ function AuthGate({ children }) {
   const [checkingSession, setCheckingSession] = useState(true);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberDevice, setRememberDevice] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -75,7 +76,7 @@ function AuthGate({ children }) {
       const response = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ username, password, rememberDevice }),
       });
       const result = await response.json();
       if (!response.ok) {
@@ -145,6 +146,19 @@ function AuthGate({ children }) {
           required
           className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
         />
+        <label
+          htmlFor="remember-device"
+          className="mt-4 flex items-center gap-2 text-sm text-slate-600"
+        >
+          <input
+            id="remember-device"
+            type="checkbox"
+            checked={rememberDevice}
+            onChange={(event) => setRememberDevice(event.target.checked)}
+            className="h-4 w-4 rounded border-slate-300 text-blue-600"
+          />
+          Is phone par 30 din tak login yaad rakho
+        </label>
         {error && <p className="mt-3 text-sm text-rose-600">{error}</p>}
         <button
           type="submit"
