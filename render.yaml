@@ -2,21 +2,15 @@ services:
   - type: web
     name: workers-records-app
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm --prefix server ci && npm --prefix client ci && npm --prefix client run build
     startCommand: npm --prefix server start
     healthCheckPath: /api/health
-    disk:
-      name: khata-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: NODE_VERSION
         value: 24.13.0
       - key: NODE_ENV
         value: production
-      - key: DB_PATH
-        value: /var/data/khata.db
       - key: ADMIN_USERNAME
         sync: false
       - key: ADMIN_PASSWORD
