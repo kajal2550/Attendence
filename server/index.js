@@ -462,18 +462,21 @@ app.delete('/api/attendance', async (req, res) => {
 // --- PAYMENTS API ---
 app.get('/api/payments/calculate', async (req, res) => {
   const workerId = Number(req.query.worker_id);
-  const startMonth = req.query.start_month;
-  const endMonth = req.query.end_month;
+  const startDate = req.query.start_date;
+  const endDate = req.query.end_date;
+  const isValidDate = (value) => {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const parsedDate = new Date(`${value}T00:00:00.000Z`);
+    return !Number.isNaN(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === value;
+  };
   if (
     !Number.isInteger(workerId) ||
     workerId <= 0 ||
-    typeof startMonth !== 'string' ||
-    !/^\d{4}-(0[1-9]|1[0-2])$/.test(startMonth) ||
-    typeof endMonth !== 'string' ||
-    !/^\d{4}-(0[1-9]|1[0-2])$/.test(endMonth) ||
-    startMonth > endMonth
+    !isValidDate(startDate) ||
+    !isValidDate(endDate) ||
+    startDate > endDate
   ) {
-    return res.status(400).json({ error: 'Worker and a valid month range are required.' });
+    return res.status(400).json({ error: 'Worker and a valid start/end date range are required.' });
   }
 
   const workerResult = await query(
@@ -487,14 +490,14 @@ app.get('/api/payments/calculate', async (req, res) => {
     query(
       `SELECT SUM(CASE WHEN status = 'P' THEN 1 WHEN status = 'H' THEN 0.5 ELSE 0 END) AS total_days
        FROM attendance
-       WHERE worker_id = $1 AND substr(date, 1, 7) BETWEEN $2 AND $3`,
-      [workerId, startMonth, endMonth]
+       WHERE worker_id = $1 AND date BETWEEN $2 AND $3`,
+      [workerId, startDate, endDate]
     ),
     query(
       `SELECT SUM(amount) AS total_deductions
        FROM salary_deductions
-       WHERE worker_id = $1 AND substr(date, 1, 7) BETWEEN $2 AND $3`,
-      [workerId, startMonth, endMonth]
+       WHERE worker_id = $1 AND date BETWEEN $2 AND $3`,
+      [workerId, startDate, endDate]
     ),
   ]);
   const totalDays = Number(attendanceResult.rows[0].total_days || 0);
@@ -505,8 +508,8 @@ app.get('/api/payments/calculate', async (req, res) => {
   res.json({
     worker_id: worker.id,
     worker_name: worker.name,
-    start_month: startMonth,
-    end_month: endMonth,
+    start_date: startDate,
+    end_date: endDate,
     total_days: totalDays,
     daily_rate: dailyRate,
     gross_amount: grossAmount,

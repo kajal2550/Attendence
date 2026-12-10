@@ -15,12 +15,11 @@ export default function Payments() {
   const [workers, setWorkers] = useState([]);
   const [payments, setPayments] = useState([]);
   const [historyWorkerId, setHistoryWorkerId] = useState('');
-  const [calculationStartMonth, setCalculationStartMonth] = useState(todayISO().slice(0, 7));
-  const [calculationEndMonth, setCalculationEndMonth] = useState(todayISO().slice(0, 7));
   const [calculation, setCalculation] = useState(null);
   const [form, setForm] = useState({
     worker_id: '',
-    date: todayISO(),
+    start_date: todayISO(),
+    end_date: todayISO(),
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -71,12 +70,12 @@ export default function Payments() {
     setError('');
     setNotice('');
     setCalculation(null);
-    if (!calculationStartMonth || !calculationEndMonth) {
-      setError('Salary calculate karne ke liye dono month select karein.');
+    if (!form.start_date || !form.end_date) {
+      setError('Salary calculate karne ke liye start aur end date select karein.');
       return;
     }
-    if (calculationStartMonth > calculationEndMonth) {
-      setError('Start month, end month se baad ka nahi ho sakta.');
+    if (form.start_date > form.end_date) {
+      setError('Start date, end date se baad ki nahi ho sakti.');
       return;
     }
 
@@ -85,8 +84,8 @@ export default function Payments() {
     try {
       const params = new URLSearchParams({
         worker_id: form.worker_id,
-        start_month: calculationStartMonth,
-        end_month: calculationEndMonth,
+        start_date: form.start_date,
+        end_date: form.end_date,
       });
       const response = await fetch(`/api/payments/calculate?${params}`);
       const result = await response.json();
@@ -117,7 +116,7 @@ export default function Payments() {
         body: JSON.stringify({
           worker_id: form.worker_id,
           amount: calculation.payable_amount,
-          date: form.date,
+          date: form.end_date,
         }),
       });
       const result = await response.json();
@@ -165,6 +164,7 @@ export default function Payments() {
     (payment) => String(payment.worker_id) === historyWorkerId
   );
   const selectedWorker = workers.find((worker) => String(worker.id) === historyWorkerId);
+  const paymentWorker = workers.find((worker) => String(worker.id) === form.worker_id);
   const totalPayments = visiblePayments.reduce(
     (total, payment) => total + Number(payment.amount || 0),
     0
@@ -222,50 +222,75 @@ export default function Payments() {
                 </select>
               </label>
 
-              <label className="text-sm font-semibold text-slate-600">
-                Date
-                <span className="relative mt-1 block">
-                  <CalendarDays className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
-                  <input
-                    type="date"
-                    required
-                    value={form.date}
-                    onChange={(event) => setForm({ ...form, date: event.target.value })}
-                    className="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 font-normal"
-                  />
-                </span>
-              </label>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <label className="text-sm font-semibold text-slate-600">
+                  Start Date
+                  <span className="relative mt-1 block">
+                    <CalendarDays className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                    <input
+                      type="date"
+                      required
+                      max={form.end_date}
+                      value={form.start_date}
+                      onChange={(event) => {
+                        setForm({ ...form, start_date: event.target.value });
+                        setCalculation(null);
+                      }}
+                      className="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 font-normal"
+                    />
+                  </span>
+                </label>
+                <label className="text-sm font-semibold text-slate-600">
+                  End Date
+                  <span className="relative mt-1 block">
+                    <CalendarDays className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                    <input
+                      type="date"
+                      required
+                      min={form.start_date}
+                      value={form.end_date}
+                      onChange={(event) => {
+                        setForm({ ...form, end_date: event.target.value });
+                        setCalculation(null);
+                      }}
+                      className="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 font-normal"
+                    />
+                  </span>
+                </label>
+              </div>
 
               <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-4 sm:col-span-2">
                 <h3 className="font-bold text-slate-800">Salary Calculator</h3>
                 <p className="mt-1 text-sm text-slate-600">
-                  Mahine ki range chunein. P = 1 din, H = 0.5 din.
+                  Selected date range mein P = 1 din aur H = 0.5 din count hoga.
                 </p>
-                <div className="mt-3 flex flex-wrap items-end gap-3">
-                  <label className="text-sm font-semibold text-slate-600">
-                    From Month
-                    <input
-                      type="month"
-                      value={calculationStartMonth}
-                      onChange={(event) => {
-                        setCalculationStartMonth(event.target.value);
-                        setCalculation(null);
-                      }}
-                      className="mt-1 block rounded-xl border border-slate-200 bg-white px-3 py-2 font-normal"
-                    />
-                  </label>
-                  <label className="text-sm font-semibold text-slate-600">
-                    To Month
-                    <input
-                      type="month"
-                      value={calculationEndMonth}
-                      onChange={(event) => {
-                        setCalculationEndMonth(event.target.value);
-                        setCalculation(null);
-                      }}
-                      className="mt-1 block rounded-xl border border-slate-200 bg-white px-3 py-2 font-normal"
-                    />
-                  </label>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+                  <div className="min-w-[145px] rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-center shadow-sm">
+                    <p className="text-xs font-semibold text-slate-500">Total Present Days</p>
+                    <p className="mt-1 font-extrabold text-slate-800">
+                      {calculation ? `${calculation.total_days} din` : '—'}
+                    </p>
+                  </div>
+                  <span className="text-xl font-bold text-slate-500" aria-hidden="true">×</span>
+                  <div className="min-w-[145px] rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-center shadow-sm">
+                    <p className="text-xs font-semibold text-slate-500">Per Day Rate</p>
+                    <p className="mt-1 font-extrabold text-slate-800">
+                      {calculation
+                        ? formatINR(calculation.daily_rate)
+                        : paymentWorker
+                          ? formatINR(paymentWorker.rate)
+                          : '—'}
+                    </p>
+                  </div>
+                  <span className="text-xl font-bold text-slate-500" aria-hidden="true">−</span>
+                  <div className="min-w-[145px] rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-center shadow-sm">
+                    <p className="text-xs font-semibold text-slate-500">Deduction</p>
+                    <p className="mt-1 font-extrabold text-rose-700">
+                      {calculation ? formatINR(calculation.deduction_amount) : '—'}
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-4 text-center">
                   <button
                     type="button"
                     onClick={calculateSalary}
@@ -276,40 +301,17 @@ export default function Payments() {
                   </button>
                 </div>
                 {calculation && (
-                  <div className="mt-4 space-y-3">
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                      <div className="rounded-xl border border-slate-100 bg-white p-4">
-                        <p className="text-sm font-semibold text-slate-500">Total Present</p>
-                        <p className="mt-1 text-xl font-extrabold text-slate-800">
-                          {calculation.total_days} din
-                        </p>
-                      </div>
-                      <div className="rounded-xl border border-slate-100 bg-white p-4">
-                        <p className="text-sm font-semibold text-slate-500">Per Day Rate</p>
-                        <p className="mt-1 text-xl font-extrabold text-slate-800">
-                          {formatINR(calculation.daily_rate)}
-                        </p>
-                      </div>
-                      <div className="rounded-xl border border-slate-100 bg-white p-4">
-                        <p className="text-sm font-semibold text-slate-500">Deduction</p>
-                        <p className="mt-1 text-xl font-extrabold text-rose-700">
-                          {formatINR(calculation.deduction_amount)}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="rounded-xl bg-white p-4">
-                      <p className="text-sm text-slate-600">
-                        Gross Salary: {calculation.total_days} din × {formatINR(calculation.daily_rate)} ={' '}
-                        {formatINR(calculation.gross_amount)}
-                      </p>
-                      <p className="mt-1 text-sm text-slate-600">
-                        {calculation.start_month} se {calculation.end_month} tak ki deduction:{' '}
-                        {formatINR(calculation.deduction_amount)}
-                      </p>
-                      <p className="mt-2 text-lg font-extrabold text-emerald-700">
-                        Total Salary: {formatINR(calculation.payable_amount)}
-                      </p>
-                    </div>
+                  <div className="mt-4 rounded-xl bg-white p-4">
+                    <p className="text-sm text-slate-600">
+                      {calculation.start_date} se {calculation.end_date} tak: {calculation.total_days} din ×{' '}
+                      {formatINR(calculation.daily_rate)} = {formatINR(calculation.gross_amount)}
+                    </p>
+                    <p className="mt-1 text-sm text-slate-600">
+                      Gross Salary − Deduction ({formatINR(calculation.deduction_amount)})
+                    </p>
+                    <p className="mt-2 text-lg font-extrabold text-emerald-700">
+                      Total Salary: {formatINR(calculation.payable_amount)}
+                    </p>
                   </div>
                 )}
               </div>
