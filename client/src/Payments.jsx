@@ -19,9 +19,7 @@ export default function Payments() {
   const [calculation, setCalculation] = useState(null);
   const [form, setForm] = useState({
     worker_id: '',
-    amount: '',
     date: todayISO(),
-    note: '',
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -99,19 +97,29 @@ export default function Payments() {
     event.preventDefault();
     setError('');
     setNotice('');
+    if (!canSavePayment) {
+      setError('Pehle salary calculate karein. Payment amount positive whole rupees me hona chahiye.');
+      return;
+    }
+
     setSaving(true);
 
     try {
       const response = await fetch('/api/payments', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          worker_id: form.worker_id,
+          amount: calculation.payable_amount,
+          date: form.date,
+        }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Payment save nahi hua.');
 
       setHistoryWorkerId(String(form.worker_id));
-      setForm((current) => ({ ...current, amount: '', date: todayISO(), note: '' }));
+      setForm((current) => ({ ...current, date: todayISO() }));
+      setCalculation(null);
       setNotice('Payment record save ho gaya.');
       try {
         await loadData();
@@ -155,6 +163,9 @@ export default function Payments() {
     (total, payment) => total + Number(payment.amount || 0),
     0
   );
+  const payableAmount = calculation ? Number(calculation.payable_amount) : 0;
+  const canSavePayment =
+    Boolean(calculation) && Number.isInteger(payableAmount) && payableAmount > 0;
 
   return (
     <div className="space-y-5">
@@ -252,20 +263,6 @@ export default function Payments() {
               </div>
 
               <label className="text-sm font-semibold text-slate-600">
-                Amount (₹)
-                <input
-                  type="number"
-                  required
-                  min="1"
-                  step="1"
-                  value={form.amount}
-                  onChange={(event) => setForm({ ...form, amount: event.target.value })}
-                  placeholder="e.g. 1000"
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 font-normal"
-                />
-              </label>
-
-              <label className="text-sm font-semibold text-slate-600">
                 Date
                 <span className="relative mt-1 block">
                   <CalendarDays className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
@@ -279,25 +276,20 @@ export default function Payments() {
                 </span>
               </label>
 
-              <label className="text-sm font-semibold text-slate-600 sm:col-span-2">
-                Note (optional)
-                <input
-                  maxLength="500"
-                  value={form.note}
-                  onChange={(event) => setForm({ ...form, note: event.target.value })}
-                  placeholder="Payment note"
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 font-normal"
-                />
-              </label>
             </div>
 
             <button
               type="submit"
-              disabled={saving || loading}
+              disabled={saving || loading || !canSavePayment}
               className="rounded-xl bg-emerald-600 px-5 py-2.5 font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {saving ? 'Saving...' : 'Save Payment'}
+              {saving ? 'Saving...' : `Save Payment (${formatINR(payableAmount)})`}
             </button>
+            {calculation && !canSavePayment && (
+              <p className="text-sm text-slate-500">
+                Save Payment ke liye calculated amount positive whole rupees me hona chahiye.
+              </p>
+            )}
           </>
         )}
       </form>
@@ -336,12 +328,11 @@ export default function Payments() {
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[600px] text-left text-sm">
+            <table className="w-full min-w-[520px] text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
                   <th className="px-3 py-3">Worker</th>
                   <th className="px-3 py-3">Date</th>
-                  <th className="px-3 py-3">Note</th>
                   <th className="px-3 py-3 text-right">Amount</th>
                   <th className="px-3 py-3 text-right">Action</th>
                 </tr>
@@ -351,7 +342,6 @@ export default function Payments() {
                   <tr key={payment.id} className="border-b border-slate-100 last:border-0">
                     <td className="px-3 py-3 font-semibold">{payment.worker_name}</td>
                     <td className="px-3 py-3">{payment.date}</td>
-                    <td className="px-3 py-3">{payment.note || '—'}</td>
                     <td className="px-3 py-3 text-right font-bold text-emerald-700">
                       {formatINR(payment.amount)}
                     </td>
