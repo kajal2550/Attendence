@@ -872,14 +872,60 @@ function AppContent({ onLogout }) {
         </main>
       </div>
 
-      <footer
-        className={`flex h-10 shrink-0 items-center justify-center border-t text-xs ${
-          darkMode
-            ? 'border-slate-800 bg-slate-900 text-slate-400'
-            : 'border-slate-200 bg-white text-slate-500'
-        }`}
-      >
-        © {new Date().getFullYear()} Painter Khata · Thekedar Register
+      <footer className="shrink-0 border-t-4 border-blue-600 bg-slate-950 text-slate-300">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-5 py-9 sm:grid-cols-2 lg:grid-cols-4 lg:gap-10">
+          <div>
+            <div className="mb-3 flex items-center gap-3">
+              <img
+                src="/icons/painter-khata-192.png"
+                alt="Painter Khata logo"
+                className="h-12 w-12 rounded-xl"
+                width="48"
+                height="48"
+              />
+              <div>
+                <h2 className="font-extrabold text-white">Painter Khata</h2>
+                <p className="text-sm text-slate-400">Thekedar Register</p>
+              </div>
+            </div>
+            <p className="max-w-xs text-sm leading-6 text-slate-400">
+              Workers ki attendance, salary deductions aur payments ka hisaab ek jagah.
+            </p>
+          </div>
+
+          <div>
+            <h3 className="mb-3 font-bold text-white">Quick Links</h3>
+            <div className="flex flex-col items-start gap-2 text-sm">
+              <NavLink to="/" className="hover:text-blue-300">Dashboard</NavLink>
+              <NavLink to="/attendance" className="hover:text-blue-300">Daily Attendance</NavLink>
+              <NavLink to="/workers" className="hover:text-blue-300">Workers List</NavLink>
+            </div>
+          </div>
+
+          <div>
+            <h3 className="mb-3 font-bold text-white">Salary & Records</h3>
+            <div className="flex flex-col items-start gap-2 text-sm">
+              <NavLink to="/register" className="hover:text-blue-300">Monthly Register</NavLink>
+              <NavLink to="/deductions" className="hover:text-blue-300">Salary Deduction</NavLink>
+              <NavLink to="/payments" className="hover:text-blue-300">Payment History</NavLink>
+            </div>
+          </div>
+
+          <div>
+            <h3 className="mb-3 font-bold text-white">Attendance Guide</h3>
+            <div className="space-y-2 text-sm">
+              <p><span className="font-bold text-emerald-400">P</span> · Present (full day)</p>
+              <p><span className="font-bold text-amber-400">H</span> · Half day</p>
+              <p><span className="font-bold text-rose-400">A</span> · Absent / Chutti</p>
+            </div>
+          </div>
+        </div>
+        <div className="border-t border-slate-800">
+          <div className="mx-auto flex max-w-6xl flex-col gap-1 px-5 py-4 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+            <span>© {new Date().getFullYear()} Painter Khata · Thekedar Register</span>
+            <span>Workers ka attendance aur salary hisaab</span>
+          </div>
+        </div>
       </footer>
 
       {/* MODAL: ADD / EDIT WORKER */}

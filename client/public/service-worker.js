@@ -1,8 +1,9 @@
-const CACHE_NAME = 'painter-khata-shell-v1';
+const CACHE_NAME = 'painter-khata-shell-v2';
 const APP_SHELL = [
   '/',
   '/manifest.webmanifest',
   '/favicon.svg',
+  '/painting-banner.jpg',
   '/icons/painter-khata-192.png',
   '/icons/painter-khata-512.png',
 ];
@@ -55,6 +56,7 @@ self.addEventListener('fetch', (event) => {
   if (
     !url.pathname.startsWith('/assets/') &&
     !url.pathname.startsWith('/icons/') &&
+    url.pathname !== '/painting-banner.jpg' &&
     url.pathname !== '/favicon.svg' &&
     url.pathname !== '/manifest.webmanifest'
   ) {
