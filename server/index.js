@@ -700,7 +700,7 @@ let server;
 initializeDatabase()
   .then(() => {
     server = app.listen(PORT, () => {
-      console.log(`Painter Khata server listening on port ${PORT}`);
+      console.log(`Kaam Khata server listening on port ${PORT}`);
     });
   })
   .catch((error) => {
