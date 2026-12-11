@@ -875,8 +875,8 @@ function AppContent({ onLogout }) {
       </div>
 
       <footer className="shrink-0 border-t-4 border-blue-600 bg-slate-950 text-slate-300">
-        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-4 px-4 py-5 sm:gap-6 sm:px-5 sm:py-8 lg:grid-cols-4 lg:gap-10">
-          <div className="col-span-2 lg:col-span-1">
+        <div className="mx-auto max-w-6xl px-5 py-6 sm:py-8">
+          <div className="max-w-sm">
             <div className="mb-3 flex items-center gap-3">
               <img
                 src="/icons/painter-khata-192.png"
@@ -893,39 +893,40 @@ function AppContent({ onLogout }) {
             <p className="max-w-xs text-sm leading-6 text-slate-400">
               Workers ki attendance, salary deductions aur payments ka hisaab ek jagah.
             </p>
-          </div>
-
-          <div>
-            <h3 className="mb-3 font-bold text-white">Quick Links</h3>
-            <div className="flex flex-col items-start gap-2 text-sm">
-              <NavLink to="/" className="hover:text-blue-300">Dashboard</NavLink>
-              <NavLink to="/attendance" className="hover:text-blue-300">Daily Attendance</NavLink>
-              <NavLink to="/workers" className="hover:text-blue-300">Workers List</NavLink>
+            <div className="mt-4 flex items-center gap-3">
+              <NavLink
+                to="/attendance"
+                aria-label="Daily Attendance"
+                title="Daily Attendance"
+                className="grid h-10 w-10 place-items-center rounded-full bg-slate-800 text-slate-300 transition hover:bg-blue-600 hover:text-white"
+              >
+                <CalendarCheck className="h-4 w-4" />
+              </NavLink>
+              <NavLink
+                to="/workers"
+                aria-label="Workers List"
+                title="Workers List"
+                className="grid h-10 w-10 place-items-center rounded-full bg-slate-800 text-slate-300 transition hover:bg-blue-600 hover:text-white"
+              >
+                <Users className="h-4 w-4" />
+              </NavLink>
+              <NavLink
+                to="/deductions"
+                aria-label="Salary Deduction"
+                title="Salary Deduction"
+                className="grid h-10 w-10 place-items-center rounded-full bg-slate-800 text-slate-300 transition hover:bg-blue-600 hover:text-white"
+              >
+                <Wallet className="h-4 w-4" />
+              </NavLink>
+              <NavLink
+                to="/payments"
+                aria-label="Payment"
+                title="Payment"
+                className="grid h-10 w-10 place-items-center rounded-full bg-slate-800 text-slate-300 transition hover:bg-blue-600 hover:text-white"
+              >
+                <IndianRupee className="h-4 w-4" />
+              </NavLink>
             </div>
-          </div>
-
-          <div>
-            <h3 className="mb-3 font-bold text-white">Salary & Records</h3>
-            <div className="flex flex-col items-start gap-2 text-sm">
-              <NavLink to="/register" className="hover:text-blue-300">Monthly Register</NavLink>
-              <NavLink to="/deductions" className="hover:text-blue-300">Salary Deduction</NavLink>
-              <NavLink to="/payments" className="hover:text-blue-300">Payment History</NavLink>
-            </div>
-          </div>
-
-          <div className="col-span-2 lg:col-span-1">
-            <h3 className="mb-3 font-bold text-white">Attendance Guide</h3>
-            <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm lg:flex-col">
-              <p><span className="font-bold text-emerald-400">P</span> · Present (full day)</p>
-              <p><span className="font-bold text-amber-400">H</span> · Half day</p>
-              <p><span className="font-bold text-rose-400">A</span> · Absent / Chutti</p>
-            </div>
-          </div>
-        </div>
-        <div className="border-t border-slate-800">
-          <div className="mx-auto flex max-w-6xl flex-col gap-1 px-5 py-4 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between">
-            <span>© {new Date().getFullYear()} Painter Khata · Thekedar Register</span>
-            <span>Workers ka attendance aur salary hisaab</span>
           </div>
         </div>
       </footer>
