@@ -206,13 +206,15 @@ export default function WorkerDetail() {
         </span>
       </div>
 
-      {/* Previous December followed by all 12 months of the selected year */}
+      {/* December 2026 is an extra starting month only in the 2027 calendar */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <MonthCalendar
-          year={year - 1}
-          monthIndex={11}
-          recordMap={recordMap}
-        />
+        {year === 2027 && (
+          <MonthCalendar
+            year={2026}
+            monthIndex={11}
+            recordMap={recordMap}
+          />
+        )}
         {MONTH_NAMES.map((_, idx) => (
           <MonthCalendar
             key={idx}
