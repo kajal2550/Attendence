@@ -452,7 +452,7 @@ function AppContent({ onLogout }) {
             </button>
             <button
               onClick={() => setSidebarOpen((v) => !v)}
-              className="md:hidden p-2 rounded-lg bg-slate-800 text-slate-200"
+              className="md:hidden p-2 rounded-lg bg-white text-blue-600 hover:bg-blue-50"
             >
               <Menu className="w-5 h-5" />
             </button>
