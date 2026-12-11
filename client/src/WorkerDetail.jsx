@@ -7,6 +7,7 @@ import {
   Phone,
   ChevronLeft,
   ChevronRight,
+  X,
 } from 'lucide-react';
 
 const formatINR = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
@@ -83,9 +84,16 @@ function MonthCalendar({ year, monthIndex, recordMap }) {
                   ? `${dateKey}: Chutti (Absent)`
                   : dateKey
               }
-              className={`h-6 w-6 mx-auto rounded-md grid place-items-center transition ${cellClass}`}
+              className={`relative h-6 w-6 mx-auto rounded-md grid place-items-center transition ${cellClass}`}
             >
-              {day}
+              <span>{day}</span>
+              {status === 'A' && (
+                <X
+                  className="pointer-events-none absolute h-5 w-5 text-rose-600"
+                  strokeWidth={2.5}
+                  aria-hidden="true"
+                />
+              )}
             </div>
           );
         })}
