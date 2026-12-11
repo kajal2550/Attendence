@@ -874,7 +874,7 @@ function AppContent({ onLogout }) {
         </main>
       </div>
 
-      <footer className="shrink-0 border-t-4 border-blue-700 bg-blue-600 text-blue-100">
+      <footer className="shrink-0 border-t-4 border-blue-600 bg-blue-500 text-white">
         <div className="mx-auto max-w-6xl px-5 py-6 sm:py-8">
           <div className="max-w-sm">
             <div className="mb-3 flex items-center gap-3">
@@ -887,10 +887,10 @@ function AppContent({ onLogout }) {
               />
               <div>
                 <h2 className="font-extrabold text-white">Painter Record</h2>
-                <p className="text-sm text-blue-100/80">Thekedar Register</p>
+                <p className="text-sm text-blue-50">Thekedar Register</p>
               </div>
             </div>
-            <p className="max-w-xs text-sm leading-6 text-blue-100/90">
+            <p className="max-w-xs text-sm leading-6 text-blue-50">
               Workers ki attendance, salary deductions aur payments ka hisaab ek jagah.
             </p>
             <div className="mt-4 flex items-center gap-3">
@@ -898,7 +898,7 @@ function AppContent({ onLogout }) {
                 to="/attendance"
                 aria-label="Daily Attendance"
                 title="Daily Attendance"
-                className="grid h-10 w-10 place-items-center rounded-full bg-blue-700 text-white transition hover:bg-white hover:text-blue-600"
+                className="grid h-10 w-10 place-items-center rounded-full bg-blue-600 text-white transition hover:bg-white hover:text-blue-600"
               >
                 <CalendarCheck className="h-4 w-4" />
               </NavLink>
@@ -906,7 +906,7 @@ function AppContent({ onLogout }) {
                 to="/workers"
                 aria-label="Workers List"
                 title="Workers List"
-                className="grid h-10 w-10 place-items-center rounded-full bg-blue-700 text-white transition hover:bg-white hover:text-blue-600"
+                className="grid h-10 w-10 place-items-center rounded-full bg-blue-600 text-white transition hover:bg-white hover:text-blue-600"
               >
                 <Users className="h-4 w-4" />
               </NavLink>
@@ -914,7 +914,7 @@ function AppContent({ onLogout }) {
                 to="/deductions"
                 aria-label="Salary Deduction"
                 title="Salary Deduction"
-                className="grid h-10 w-10 place-items-center rounded-full bg-blue-700 text-white transition hover:bg-white hover:text-blue-600"
+                className="grid h-10 w-10 place-items-center rounded-full bg-blue-600 text-white transition hover:bg-white hover:text-blue-600"
               >
                 <Wallet className="h-4 w-4" />
               </NavLink>
@@ -922,7 +922,7 @@ function AppContent({ onLogout }) {
                 to="/payments"
                 aria-label="Payment"
                 title="Payment"
-                className="grid h-10 w-10 place-items-center rounded-full bg-blue-700 text-white transition hover:bg-white hover:text-blue-600"
+                className="grid h-10 w-10 place-items-center rounded-full bg-blue-600 text-white transition hover:bg-white hover:text-blue-600"
               >
                 <IndianRupee className="h-4 w-4" />
               </NavLink>
