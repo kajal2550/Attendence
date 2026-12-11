@@ -206,8 +206,13 @@ export default function WorkerDetail() {
         </span>
       </div>
 
-      {/* 12-Month Calendar Grid (Jan - Dec) */}
+      {/* Previous December followed by all 12 months of the selected year */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <MonthCalendar
+          year={year - 1}
+          monthIndex={11}
+          recordMap={recordMap}
+        />
         {MONTH_NAMES.map((_, idx) => (
           <MonthCalendar
             key={idx}
