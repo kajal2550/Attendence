@@ -501,21 +501,22 @@ function AppContent({ onLogout }) {
             <Route
               path="/"
               element={
-                <div className="relative left-1/2 -translate-x-1/2 -mt-4 md:-mt-6 flex h-[calc(100dvh-7.5rem)] w-screen flex-col justify-end overflow-hidden px-4 py-6 shadow-md md:h-[calc(100dvh-8rem)] md:px-8 md:py-10">
+                <div className="relative left-1/2 -translate-x-1/2 -mt-4 flex min-h-[calc(100dvh-7.5rem)] w-screen flex-col overflow-hidden bg-slate-100 shadow-md md:-mt-6 md:h-[calc(100dvh-8rem)] md:min-h-0 md:justify-end md:px-8 md:py-10">
                   <img
                     src="/painting-banner.jpg"
                     alt="House Wall Painting"
-                    className="absolute inset-0 h-full w-full object-cover"
+                    className="absolute inset-x-0 top-0 h-[38vh] min-h-[220px] max-h-[320px] w-full object-cover object-center md:inset-0 md:h-full md:max-h-none"
                   />
-                  <div className="absolute inset-0 bg-slate-900/45" />
-                  <div className="relative z-10 mx-auto w-full max-w-6xl space-y-5">
-                    <div className="text-white">
+                  <div className="absolute inset-x-0 top-0 h-[38vh] min-h-[220px] max-h-[320px] bg-slate-900/45 md:inset-0 md:h-full md:max-h-none" />
+                  <div className="relative z-10 mx-auto w-full max-w-6xl md:space-y-5">
+                    <div className="flex h-[38vh] min-h-[220px] max-h-[320px] flex-col justify-end px-4 pb-6 text-white md:h-auto md:min-h-0 md:max-h-none md:px-0 md:pb-0">
                       <h1 className="text-3xl font-extrabold md:text-4xl">Painter Khata</h1>
                       <p className="mt-1 text-sm text-slate-200 md:text-base">
                         Workers ki haazri aur salary deductions
                       </p>
                     </div>
 
+                    <div className="space-y-4 bg-slate-100 px-4 py-5 md:space-y-5 md:bg-transparent md:px-0 md:py-0">
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <div className="rounded-2xl border border-white/70 bg-white/95 p-4 shadow-sm backdrop-blur-sm">
                         <div className="mb-1 flex items-center justify-between text-xs font-semibold uppercase text-slate-500">
@@ -580,6 +581,7 @@ function AppContent({ onLogout }) {
                           Worker ko diye gaye paison ka record
                         </div>
                       </button>
+                    </div>
                     </div>
                   </div>
                 </div>
@@ -873,8 +875,8 @@ function AppContent({ onLogout }) {
       </div>
 
       <footer className="shrink-0 border-t-4 border-blue-600 bg-slate-950 text-slate-300">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-5 py-9 sm:grid-cols-2 lg:grid-cols-4 lg:gap-10">
-          <div>
+        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-4 px-4 py-5 sm:gap-6 sm:px-5 sm:py-8 lg:grid-cols-4 lg:gap-10">
+          <div className="col-span-2 lg:col-span-1">
             <div className="mb-3 flex items-center gap-3">
               <img
                 src="/icons/painter-khata-192.png"
@@ -911,9 +913,9 @@ function AppContent({ onLogout }) {
             </div>
           </div>
 
-          <div>
+          <div className="col-span-2 lg:col-span-1">
             <h3 className="mb-3 font-bold text-white">Attendance Guide</h3>
-            <div className="space-y-2 text-sm">
+            <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm lg:flex-col">
               <p><span className="font-bold text-emerald-400">P</span> · Present (full day)</p>
               <p><span className="font-bold text-amber-400">H</span> · Half day</p>
               <p><span className="font-bold text-rose-400">A</span> · Absent / Chutti</p>
