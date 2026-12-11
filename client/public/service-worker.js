@@ -1,4 +1,4 @@
-const CACHE_NAME = 'painter-khata-shell-v3';
+const CACHE_NAME = 'painter-khata-shell-v4';
 const APP_SHELL = [
   '/',
   '/manifest.webmanifest',

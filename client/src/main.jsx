@@ -6,7 +6,7 @@ import App from './App.jsx';
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/service-worker.js').catch((error) => {
-      console.error('Kaam Khata service worker registration failed:', error);
+      console.error('Painter Records service worker registration failed:', error);
     });
   });
 }

@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Kaam Khata - Workers Attendance",
-  "short_name": "Kaam Khata",
+  "name": "Painter Records - Workers Attendance",
+  "short_name": "Painter Records",
   "description": "Worker attendance and payment register",
   "start_url": "/",
   "scope": "/",

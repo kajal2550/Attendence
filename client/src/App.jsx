@@ -103,7 +103,7 @@ function AuthGate({ children }) {
   if (checkingSession) {
     return (
       <div className="min-h-screen grid place-items-center bg-slate-100 text-slate-600">
-        Loading Kaam Khata...
+        Loading Painter Records...
       </div>
     );
   }
@@ -121,7 +121,7 @@ function AuthGate({ children }) {
             <Paintbrush className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-xl font-extrabold text-slate-900">Kaam Khata</h1>
+            <h1 className="text-xl font-extrabold text-slate-900">Painter Records</h1>
             <p className="text-sm text-slate-500">Admin login</p>
           </div>
         </div>
@@ -198,7 +198,7 @@ function AppContent({ onLogout }) {
   const [darkMode, setDarkMode] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState([
-    { id: 1, text: 'Kaam Khata ready hai!', time: 'Just now' },
+    { id: 1, text: 'Painter Records ready hai!', time: 'Just now' },
   ]);
 
   const addNotif = (text) => {
@@ -345,7 +345,7 @@ function AppContent({ onLogout }) {
               <Paintbrush className="w-5 h-5" />
             </div>
             <div>
-              <div className="font-extrabold text-2xl leading-tight">Kaam Khata</div>
+              <div className="font-extrabold text-2xl leading-tight">Painter Records</div>
               <div className="text-sm text-slate-300">Thekedar Register</div>
             </div>
           </div>
@@ -510,7 +510,7 @@ function AppContent({ onLogout }) {
                   <div className="absolute inset-x-0 top-0 h-[38vh] min-h-[220px] max-h-[320px] bg-slate-900/45 md:inset-0 md:h-full md:max-h-none" />
                   <div className="relative z-10 mx-auto w-full max-w-6xl md:space-y-5">
                     <div className="flex h-[38vh] min-h-[220px] max-h-[320px] flex-col justify-end px-4 pb-6 text-white md:h-auto md:min-h-0 md:max-h-none md:px-0 md:pb-0">
-                      <h1 className="text-3xl font-extrabold md:text-4xl">Kaam Khata</h1>
+                      <h1 className="text-3xl font-extrabold md:text-4xl">Painter Records</h1>
                       <p className="mt-1 text-sm text-slate-200 md:text-base">
                         Workers ki haazri aur salary deductions
                       </p>
@@ -880,13 +880,13 @@ function AppContent({ onLogout }) {
             <div className="mb-3 flex items-center gap-3">
               <img
                 src="/icons/painter-khata-192.png"
-                alt="Kaam Khata logo"
+                alt="Painter Records logo"
                 className="h-12 w-12 rounded-xl"
                 width="48"
                 height="48"
               />
               <div>
-                <h2 className="font-extrabold text-white">Kaam Khata</h2>
+                <h2 className="font-extrabold text-white">Painter Records</h2>
                 <p className="text-sm text-slate-400">Thekedar Register</p>
               </div>
             </div>
