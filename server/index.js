@@ -700,7 +700,7 @@ let server;
 initializeDatabase()
   .then(() => {
     server = app.listen(PORT, () => {
-      console.log(`Painter Records server listening on port ${PORT}`);
+      console.log(`Painter Record server listening on port ${PORT}`);
     });
   })
   .catch((error) => {

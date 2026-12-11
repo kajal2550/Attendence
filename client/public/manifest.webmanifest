@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Painter Records - Workers Attendance",
-  "short_name": "Painter Records",
+  "name": "Painter Record - Workers Attendance",
+  "short_name": "Painter Record",
   "description": "Worker attendance and payment register",
   "start_url": "/",
   "scope": "/",
