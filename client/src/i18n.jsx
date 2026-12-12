@@ -280,7 +280,7 @@ const LanguageContext = createContext(null);
 export function LanguageProvider({ children }) {
   const [language, setLanguage] = useState(() => {
     try {
-      return localStorage.getItem('painter-record-language') === 'hi' ? 'hi' : 'en';
+      return localStorage.getItem('painter-record-language-choice') === 'en' ? 'en' : 'hi';
     } catch {
       return 'en';
     }
@@ -288,7 +288,7 @@ export function LanguageProvider({ children }) {
 
   useEffect(() => {
     try {
-      localStorage.setItem('painter-record-language', language);
+      localStorage.setItem('painter-record-language-choice', language);
     } catch {
       // Language remains usable for this session if storage is unavailable.
     }
