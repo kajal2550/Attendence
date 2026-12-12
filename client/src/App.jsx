@@ -539,7 +539,7 @@ function AppContent({ onLogout }) {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4 lg:gap-6">
                       <button
                         onClick={() => navigate('/attendance')}
                         className="cursor-pointer rounded-2xl border-[5px] border-red-600 bg-white/95 p-4 text-left shadow-sm backdrop-blur-sm transition hover:border-red-700"
