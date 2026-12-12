@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, CalendarDays, IndianRupee, Trash2 } from 'lucide-react';
+import { useLanguage } from './i18n.jsx';
 
 const todayISO = () => {
   const date = new Date();
@@ -10,9 +11,9 @@ const todayISO = () => {
 
 const formatINR = (amount) => '₹' + Number(amount || 0).toLocaleString('en-IN');
 
-const formatMonth = (date) => {
+const formatMonth = (date, language) => {
   const monthDate = new Date(`${date.slice(0, 7)}-01T00:00:00.000Z`);
-  return new Intl.DateTimeFormat('en-US', {
+  return new Intl.DateTimeFormat(language === 'hi' ? 'hi-IN' : 'en-US', {
     month: 'short',
     year: 'numeric',
     timeZone: 'UTC',
@@ -20,6 +21,7 @@ const formatMonth = (date) => {
 };
 
 export default function Payments() {
+  const { language, t } = useLanguage();
   const navigate = useNavigate();
   const [workers, setWorkers] = useState([]);
   const [payments, setPayments] = useState([]);
@@ -49,7 +51,7 @@ export default function Payments() {
       fetch('/api/payments'),
     ]);
     if (!workersResponse.ok || !paymentsResponse.ok) {
-      throw new Error('Data load nahi hua. Page refresh karke try karein.');
+      throw new Error(t('Data load nahi hua. Page refresh karke try karein.'));
     }
 
     const [workerRows, paymentRows] = await Promise.all([
@@ -105,11 +107,11 @@ export default function Payments() {
         });
         const response = await fetch(`/api/payments/calculate?${params}`);
         const result = await response.json();
-        if (!response.ok) throw new Error(result.error || 'Attendance ya deduction load nahi hui.');
+        if (!response.ok) throw new Error(result.error || t('Attendance ya deduction load nahi hui.'));
         if (active) setCalculationPreview(result);
       } catch (previewError) {
         if (active) {
-          setError(previewError.message || 'Attendance ya deduction load nahi hui. Dobara try karein.');
+          setError(previewError.message || t('Attendance ya deduction load nahi hui. Dobara try karein.'));
         }
       } finally {
         if (active) setCalculating(false);
@@ -126,7 +128,7 @@ export default function Payments() {
     setError('');
     setNotice('');
     if (!calculationPreview) {
-      setError('Attendance aur deductions load hone ka wait karein.');
+      setError(t('Attendance aur deductions load hone ka wait karein.'));
       return;
     }
 
@@ -161,7 +163,7 @@ export default function Payments() {
       !Number.isInteger(deductionAmount) ||
       deductionAmount < 0
     ) {
-      setError('Present days 0.5 ke step mein aur rate/deduction poore rupees mein bharein.');
+      setError(t('Present days 0.5 ke step mein aur rate/deduction poore rupees mein bharein.'));
       return;
     }
 
@@ -189,7 +191,7 @@ export default function Payments() {
     setError('');
     setNotice('');
     if (!canSavePayment) {
-      setError('Pehle salary calculate karein.');
+      setError(t('Pehle salary calculate karein.'));
       return;
     }
 
@@ -208,7 +210,7 @@ export default function Payments() {
         }),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Payment save nahi hua.');
+      if (!response.ok) throw new Error(result.error || t('Payment save nahi hua.'));
 
       setHistoryWorkerId(String(form.worker_id));
       setForm((current) => ({
@@ -218,21 +220,29 @@ export default function Payments() {
       }));
       setCalculation(null);
       setEditingValues(false);
-      setNotice('Payment record save ho gaya.');
+      setNotice(t('Payment save ho gaya.'));
       try {
         await loadData();
       } catch (refreshError) {
-        setError(`Payment save ho gaya, lekin history refresh nahi hui: ${refreshError.message}`);
+        setError(
+          language === 'hi'
+            ? `भुगतान सेव हो गया, लेकिन इतिहास अपडेट नहीं हुआ: ${refreshError.message}`
+            : `Payment saved, but history could not be refreshed: ${refreshError.message}`
+        );
       }
     } catch (saveError) {
-      setError(saveError.message || 'Payment save nahi hua. Dobara try karein.');
+      setError(saveError.message || t('Payment save nahi hua. Dobara try karein.'));
     } finally {
       setSaving(false);
     }
   };
 
   const deletePayment = async (payment) => {
-    if (!confirm(`${payment.worker_name} ka ${formatINR(payment.amount)} payment record delete karein?`)) {
+    const confirmation =
+      language === 'hi'
+        ? `${payment.worker_name} का ${formatINR(payment.amount)} भुगतान रिकॉर्ड हटाएँ?`
+        : `Delete ${payment.worker_name}'s ${formatINR(payment.amount)} payment record?`;
+    if (!confirm(confirmation)) {
       return;
     }
     setError('');
@@ -241,15 +251,19 @@ export default function Payments() {
     try {
       const response = await fetch(`/api/payments/${payment.id}`, { method: 'DELETE' });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Payment record delete nahi hua.');
-      setNotice('Payment record delete ho gaya.');
+      if (!response.ok) throw new Error(result.error || t('Payment delete nahi hua.'));
+      setNotice(t('Payment delete ho gaya.'));
       try {
         await loadData();
       } catch (refreshError) {
-        setError(`Payment delete ho gaya, lekin history refresh nahi hui: ${refreshError.message}`);
+        setError(
+          language === 'hi'
+            ? `भुगतान हट गया, लेकिन इतिहास अपडेट नहीं हुआ: ${refreshError.message}`
+            : `Payment deleted, but history could not be refreshed: ${refreshError.message}`
+        );
       }
     } catch (deleteError) {
-      setError(deleteError.message || 'Payment record delete nahi hua. Dobara try karein.');
+      setError(deleteError.message || t('Payment delete nahi hua. Dobara try karein.'));
     }
   };
 
@@ -272,13 +286,13 @@ export default function Payments() {
         <button
           onClick={() => navigate('/')}
           className="rounded-xl border border-slate-200 bg-white p-2.5 hover:bg-slate-50"
-          aria-label="Back to dashboard"
+          aria-label={t('Back to dashboard')}
         >
           <ArrowLeft className="h-4 w-4" />
         </button>
         <div>
-          <h1 className="text-2xl font-extrabold">Payment</h1>
-          <p className="text-sm text-slate-500">Worker ko diye gaye paison ka record</p>
+          <h1 className="text-2xl font-extrabold">{t('Payment')}</h1>
+          <p className="text-sm text-slate-500">{t('Worker ko diye gaye paison ka record')}</p>
         </div>
       </div>
 
@@ -288,16 +302,16 @@ export default function Payments() {
       >
         <h2 className="flex items-center gap-2 text-lg font-bold">
           <IndianRupee className="h-5 w-5 text-emerald-600" />
-          Record Payment
+          {t('Record Payment')}
         </h2>
 
         {workers.length === 0 && !loading ? (
-          <p className="text-sm text-slate-500">Pehle Workers List mein worker add karein.</p>
+          <p className="text-sm text-slate-500">{t('Pehle Workers List mein worker add karein.')}</p>
         ) : (
           <>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <label className="text-sm font-semibold text-slate-600">
-                Worker
+                {t('Worker')}
                 <select
                   required
                   value={form.worker_id}
@@ -319,7 +333,7 @@ export default function Payments() {
 
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <label className="text-sm font-semibold text-slate-600">
-                  Start Date
+                  {t('Start Date')}
                   <span className="relative mt-1 block">
                     <CalendarDays className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
                     <input
@@ -338,7 +352,7 @@ export default function Payments() {
                   </span>
                 </label>
                 <label className="text-sm font-semibold text-slate-600">
-                  End Date
+                  {t('End Date')}
                   <span className="relative mt-1 block">
                     <CalendarDays className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
                     <input
@@ -360,7 +374,7 @@ export default function Payments() {
 
               <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-4 sm:col-span-2">
                 <div className="flex items-center justify-between gap-3">
-                  <h3 className="font-bold text-slate-800">Salary Calculator</h3>
+                  <h3 className="font-bold text-slate-800">{t('Salary Calculator')}</h3>
                   {editingValues ? (
                     <div className="flex items-center gap-2">
                       <button
@@ -368,14 +382,14 @@ export default function Payments() {
                         onClick={applyEditedValues}
                         className="rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-sm font-semibold text-emerald-700 hover:bg-emerald-50"
                       >
-                        Apply
+                        {t('Apply')}
                       </button>
                       <button
                         type="button"
                         onClick={cancelEditingValues}
                         className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-600 hover:bg-slate-50"
                       >
-                        Cancel
+                        {t('Cancel')}
                       </button>
                     </div>
                   ) : (
@@ -385,19 +399,19 @@ export default function Payments() {
                       disabled={!calculationPreview || calculating}
                       className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      Edit
+                      {t('Edit')}
                     </button>
                   )}
                 </div>
                 <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
                   <div className="min-w-[145px] rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-center shadow-sm">
-                    <p className="text-xs font-semibold text-slate-500">Total Present Days</p>
+                    <p className="text-xs font-semibold text-slate-500">{t('Total Present Days')}</p>
                     {editingValues ? (
                       <input
                         type="number"
                         min="0"
                         step="0.5"
-                        aria-label="Total present days"
+                        aria-label={t('Total Present Days')}
                         value={editableValues.total_days}
                         onChange={(event) =>
                           setEditableValues({ ...editableValues, total_days: event.target.value })
@@ -407,22 +421,22 @@ export default function Payments() {
                     ) : (
                       <p className="mt-1 font-extrabold text-slate-800">
                         {calculationPreview
-                          ? `${calculationPreview.total_days} din`
+                          ? `${calculationPreview.total_days} ${t('Days')}`
                           : calculating
-                            ? 'Loading...'
+                            ? t('Loading...')
                             : '—'}
                       </p>
                     )}
                   </div>
                   <span className="text-xl font-bold text-slate-500" aria-hidden="true">×</span>
                   <div className="min-w-[145px] rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-center shadow-sm">
-                    <p className="text-xs font-semibold text-slate-500">Per Day Rate</p>
+                    <p className="text-xs font-semibold text-slate-500">{t('Per Day Rate')}</p>
                     {editingValues ? (
                       <input
                         type="number"
                         min="0"
                         step="1"
-                        aria-label="Per day rate"
+                        aria-label={t('Per Day Rate')}
                         value={editableValues.daily_rate}
                         onChange={(event) =>
                           setEditableValues({ ...editableValues, daily_rate: event.target.value })
@@ -441,13 +455,13 @@ export default function Payments() {
                   </div>
                   <span className="text-xl font-bold text-slate-500" aria-hidden="true">−</span>
                   <div className="min-w-[145px] rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-center shadow-sm">
-                    <p className="text-xs font-semibold text-slate-500">Deduction</p>
+                    <p className="text-xs font-semibold text-slate-500">{t('Deduction')}</p>
                     {editingValues ? (
                       <input
                         type="number"
                         min="0"
                         step="1"
-                        aria-label="Deduction amount"
+                        aria-label={t('Deduction Amount (₹)')}
                         value={editableValues.deduction_amount}
                         onChange={(event) =>
                           setEditableValues({
@@ -462,7 +476,7 @@ export default function Payments() {
                         {calculationPreview
                           ? formatINR(calculationPreview.deduction_amount)
                           : calculating
-                            ? 'Loading...'
+                            ? t('Loading...')
                             : '—'}
                       </p>
                     )}
@@ -477,13 +491,13 @@ export default function Payments() {
                     }
                     className="rounded-xl bg-blue-600 px-5 py-2.5 font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    Calculate
+                    {t('Calculate')}
                   </button>
                 </div>
                 {calculation && (
                   <div className="mt-4 rounded-xl bg-white p-4">
                     <p className="text-lg font-extrabold text-emerald-700">
-                      Total Salary: {formatINR(calculation.payable_amount)}
+                      {t('Total Salary')}: {formatINR(calculation.payable_amount)}
                     </p>
                   </div>
                 )}
@@ -496,7 +510,7 @@ export default function Payments() {
               disabled={saving || loading || !canSavePayment}
               className="rounded-xl bg-emerald-600 px-5 py-2.5 font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {saving ? 'Saving...' : `Save Payment (${formatINR(payableAmount)})`}
+              {saving ? t('Saving...') : `${t('Save Payment')} (${formatINR(payableAmount)})`}
             </button>
           </>
         )}
@@ -507,15 +521,15 @@ export default function Payments() {
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-bold">Payment History</h2>
+          <h2 className="text-lg font-bold">{t('Payment History')}</h2>
           <div className="flex flex-wrap items-center gap-3">
             <label className="text-sm font-semibold text-slate-600">
-              <span className="sr-only">Select worker for payment history</span>
+              <span className="sr-only">{t('Select worker for payment history')}</span>
               <select
                 value={historyWorkerId}
                 onChange={(event) => setHistoryWorkerId(event.target.value)}
                 className="rounded-xl border border-slate-200 px-3 py-2"
-                aria-label="Select worker for payment history"
+                aria-label={t('Select worker for payment history')}
               >
                 {workers.map((worker) => (
                   <option key={worker.id} value={worker.id}>
@@ -524,25 +538,29 @@ export default function Payments() {
                 ))}
               </select>
             </label>
-            <p className="text-sm font-bold text-emerald-700">Total: {formatINR(totalPayments)}</p>
+            <p className="text-sm font-bold text-emerald-700">{t('Total')}: {formatINR(totalPayments)}</p>
           </div>
         </div>
 
         {loading ? (
-          <p className="py-6 text-center text-sm text-slate-500">Loading payments...</p>
+          <p className="py-6 text-center text-sm text-slate-500">{t('Loading payments...')}</p>
         ) : visiblePayments.length === 0 ? (
           <p className="py-6 text-center text-sm text-slate-500">
-            {selectedWorker ? `${selectedWorker.name} ka koi payment record nahi hai.` : 'Abhi koi payment record nahi hai.'}
+            {selectedWorker
+              ? language === 'hi'
+                ? `${selectedWorker.name} का कोई भुगतान रिकॉर्ड नहीं है।`
+                : `No payment records for ${selectedWorker.name}.`
+              : t('Abhi koi payment record nahi hai.')}
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[520px] text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
-                  <th className="px-3 py-3">Worker</th>
-                  <th className="px-3 py-3">Payment Date / Salary Period</th>
-                  <th className="px-3 py-3 text-right">Amount</th>
-                  <th className="px-3 py-3 text-right">Action</th>
+                  <th className="px-3 py-3">{t('Worker')}</th>
+                  <th className="px-3 py-3">{t('Payment Date / Salary Period')}</th>
+                  <th className="px-3 py-3 text-right">{t('Amount')}</th>
+                  <th className="px-3 py-3 text-right">{t('Action')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -553,7 +571,7 @@ export default function Payments() {
                       <div>{payment.date}</div>
                       {payment.period_start_date && payment.period_end_date && (
                         <div className="text-xs text-slate-500">
-                          ({formatMonth(payment.period_start_date)} - {formatMonth(payment.period_end_date)})
+                          ({formatMonth(payment.period_start_date, language)} - {formatMonth(payment.period_end_date, language)})
                         </div>
                       )}
                     </td>
@@ -565,8 +583,8 @@ export default function Payments() {
                         type="button"
                         onClick={() => deletePayment(payment)}
                         className="rounded-lg p-2 text-rose-600 hover:bg-rose-50"
-                        aria-label={`Delete ${payment.worker_name} payment`}
-                        title="Delete payment"
+                        aria-label={`${t('Delete payment')}: ${payment.worker_name}`}
+                        title={t('Delete payment')}
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>

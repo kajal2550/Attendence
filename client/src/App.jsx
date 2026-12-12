@@ -35,6 +35,7 @@ import {
 import WorkerDetail from './WorkerDetail.jsx';
 import Payments from './Payments.jsx';
 import SalaryDeductions from './SalaryDeductions.jsx';
+import { LanguageProvider, useLanguage } from './i18n.jsx';
 
 const todayISO = () => {
   const d = new Date();
@@ -46,6 +47,7 @@ const currentMonthISO = () => todayISO().slice(0, 7);
 const formatINR = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
 
 function AuthGate({ children }) {
+  const { t } = useLanguage();
   const [authenticated, setAuthenticated] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
   const [username, setUsername] = useState('');
@@ -60,7 +62,7 @@ function AuthGate({ children }) {
         if (active) setAuthenticated(response.ok);
       })
       .catch(() => {
-        if (active) setError('Server se connection nahi ho paaya. Refresh karke try karein.');
+        if (active) setError(t('Server se connection nahi ho paaya. Refresh karke try karein.'));
       })
       .finally(() => {
         if (active) setCheckingSession(false);
@@ -83,20 +85,20 @@ function AuthGate({ children }) {
       });
       const result = await response.json();
       if (!response.ok) {
-        setError(result.error || 'Login nahi ho paaya.');
+        setError(result.error || t('Login nahi ho paaya.'));
         return;
       }
 
       setAuthenticated(true);
       setPassword('');
     } catch {
-      setError('Server se connection nahi ho paaya. Dobara try karein.');
+      setError(t('Server se connection nahi ho paaya. Dobara try karein.'));
     }
   };
 
   const logout = async () => {
     const response = await fetch('/api/auth/logout', { method: 'POST' });
-    if (!response.ok) throw new Error('Logout nahi ho paaya. Dobara try karein.');
+    if (!response.ok) throw new Error(t('Logout nahi ho paaya. Dobara try karein.'));
     setAuthenticated(false);
     setPassword('');
   };
@@ -104,7 +106,7 @@ function AuthGate({ children }) {
   if (checkingSession) {
     return (
       <div className="min-h-screen grid place-items-center bg-slate-100 text-slate-600">
-        Loading Painter Record...
+        {t('Loading Painter Record...')}
       </div>
     );
   }
@@ -123,11 +125,11 @@ function AuthGate({ children }) {
           </div>
           <div>
             <h1 className="text-xl font-extrabold text-slate-900">Painter Record</h1>
-            <p className="text-sm text-slate-500">Admin login</p>
+            <p className="text-sm text-slate-500">{t('Admin login')}</p>
           </div>
         </div>
         <label className="mb-1 block text-sm font-semibold text-slate-700" htmlFor="admin-username">
-          Username
+          {t('Username')}
         </label>
         <input
           id="admin-username"
@@ -138,7 +140,7 @@ function AuthGate({ children }) {
           className="mb-4 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
         />
         <label className="mb-1 block text-sm font-semibold text-slate-700" htmlFor="admin-password">
-          Password
+          {t('Password')}
         </label>
         <input
           id="admin-password"
@@ -160,17 +162,17 @@ function AuthGate({ children }) {
             onChange={(event) => setRememberDevice(event.target.checked)}
             className="h-4 w-4 rounded border-slate-300 text-blue-600"
           />
-          Is phone par login yaad rakho (Logout tak)
+          {t('Is phone par login yaad rakho (Logout tak)')}
         </label>
         <p className="mt-1 text-xs text-slate-500">
-          Password store nahi hota; app khulte hi auto-login hoga.
+          {t('Password store nahi hota; app khulte hi auto-login hoga.')}
         </p>
         {error && <p className="mt-3 text-sm text-rose-600">{error}</p>}
         <button
           type="submit"
           className="mt-5 w-full rounded-xl bg-blue-600 px-4 py-2.5 font-semibold text-white hover:bg-blue-700"
         >
-          Login
+          {t('Login')}
         </button>
       </form>
     </div>
@@ -178,6 +180,7 @@ function AuthGate({ children }) {
 }
 
 function AppContent({ onLogout }) {
+  const { language, setLanguage, t } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -268,10 +271,14 @@ function AppContent({ onLogout }) {
         fetchSummary(),
       ]);
       const w = summary.workers.find((x) => x.id === worker_id);
-      const label = status === 'P' ? 'Present' : status === 'H' ? 'Half Day' : 'Chutti';
-      showToast(`${w ? w.name : 'Worker'}: ${label} saved (${attDate})`);
+      const label = t(status === 'P' ? 'Present' : status === 'H' ? 'Half' : 'Chutti');
+      showToast(
+        language === 'hi'
+          ? `${w ? w.name : 'मज़दूर'}: ${label} दर्ज (${attDate})`
+          : `${w ? w.name : 'Worker'}: ${label} saved (${attDate})`
+      );
     } catch (error) {
-      showToast(error.message || 'Attendance save nahi hui.');
+      showToast(error.message || (language === 'hi' ? 'हाज़िरी सेव नहीं हुई।' : 'Could not save attendance.'));
       await fetchAttendance(attDate);
     }
   };
@@ -291,9 +298,9 @@ function AppContent({ onLogout }) {
         fetchMonthRegister(attDate.slice(0, 7)),
         fetchSummary(),
       ]);
-      showToast('Attendance clear ho gayi.');
+      showToast(language === 'hi' ? 'हाज़िरी हटा दी गई।' : 'Attendance cleared.');
     } catch (error) {
-      showToast(error.message || 'Attendance clear nahi hui.');
+      showToast(error.message || (language === 'hi' ? 'हाज़िरी नहीं हटाई गई।' : 'Could not clear attendance.'));
       await fetchAttendance(attDate);
     }
   };
@@ -313,9 +320,9 @@ function AppContent({ onLogout }) {
         fetchMonthRegister(attDate.slice(0, 7)),
         fetchSummary(),
       ]);
-      showToast('Sabhi workers Present mark ho gaye!');
+      showToast(t('Sabhi workers Present mark ho gaye!'));
     } catch (error) {
-      showToast(error.message || 'Mark all fail hua.');
+      showToast(error.message || (language === 'hi' ? 'सभी को उपस्थित दर्ज नहीं कर पाए।' : 'Could not mark all present.'));
       await fetchAttendance(attDate);
     }
   };
@@ -344,14 +351,14 @@ function AppContent({ onLogout }) {
     });
     setWorkerModal(null);
     fetchSummary();
-    showToast(isEdit ? 'Worker update ho gaya!' : 'Naya worker add ho gaya!');
+    showToast(t(isEdit ? 'Worker update ho gaya!' : 'Naya worker add ho gaya!'));
   };
 
   const deleteWorker = async (id) => {
-    if (!confirm('Kya aap is worker ko remove karna chahte hain?')) return;
+    if (!confirm(t('Kya aap is worker ko remove karna chahte hain?'))) return;
     await fetch(`/api/workers/${id}`, { method: 'DELETE' });
     fetchSummary();
-    showToast('Worker remove ho gaya');
+    showToast(t('Worker remove ho gaya'));
   };
 
   const [regYear, regMon] = regMonth.split('-').map(Number);
@@ -363,9 +370,9 @@ function AppContent({ onLogout }) {
   }
 
   const navItems = [
-    { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-    { to: '/attendance', label: 'Daily Attendance', icon: CalendarCheck },
-    { to: '/workers', label: 'Workers List', icon: Users },
+    { to: '/', label: t('Dashboard'), icon: LayoutDashboard },
+    { to: '/attendance', label: t('Daily Attendance'), icon: CalendarCheck },
+    { to: '/workers', label: t('Workers List'), icon: Users },
   ];
 
   return (
@@ -383,7 +390,7 @@ function AppContent({ onLogout }) {
             </div>
             <div>
               <div className="font-extrabold text-2xl leading-tight">Painter Record</div>
-              <div className="text-sm text-slate-300">Thekedar Register</div>
+              <div className="text-sm text-slate-300">{t('Thekedar Register')}</div>
             </div>
           </div>
 
@@ -415,17 +422,38 @@ function AppContent({ onLogout }) {
             <button
               onClick={() => setDarkMode((d) => !d)}
               className="p-2 rounded-xl bg-white hover:bg-blue-50 text-amber-500 cursor-pointer transition"
-              title={darkMode ? 'Switch to Day Mode' : 'Switch to Night Mode'}
+              title={t(darkMode ? 'Switch to Day Mode' : 'Switch to Night Mode')}
             >
               {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
+            <div
+              className="flex items-center rounded-xl bg-white p-1 text-xs font-bold text-blue-700"
+              aria-label={language === 'hi' ? 'भाषा' : 'Language'}
+            >
+              <button
+                type="button"
+                onClick={() => setLanguage('en')}
+                aria-pressed={language === 'en'}
+                className={`rounded-lg px-2 py-1 transition ${language === 'en' ? 'bg-blue-600 text-white' : 'hover:bg-blue-50'}`}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                onClick={() => setLanguage('hi')}
+                aria-pressed={language === 'hi'}
+                className={`rounded-lg px-2 py-1 transition ${language === 'hi' ? 'bg-blue-600 text-white' : 'hover:bg-blue-50'}`}
+              >
+                हिंदी
+              </button>
+            </div>
 
             {/* Notification Bell */}
             <div className="relative">
               <button
                 onClick={() => setNotifOpen((o) => !o)}
                 className="p-2 rounded-xl bg-white hover:bg-blue-50 text-blue-600 cursor-pointer relative transition"
-                title="Notifications"
+                title={t('Notifications')}
               >
                 <Bell className="w-4 h-4" />
                 {notifications.length > 0 && (
@@ -439,20 +467,20 @@ function AppContent({ onLogout }) {
                 <div className="absolute right-0 mt-2 w-72 bg-white text-slate-900 rounded-2xl shadow-xl border border-slate-200 p-3 z-50">
                   <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-100">
                     <span className="font-bold text-xs uppercase text-slate-500">
-                      Activity Notifications
+                      {t('Activity Notifications')}
                     </span>
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => setNotifications([])}
                         className="text-xs text-blue-600 hover:underline cursor-pointer"
                       >
-                        Clear all
+                        {t('Clear all')}
                       </button>
                       <button
                         onClick={() => setNotifOpen(false)}
                         className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
-                        aria-label="Close notifications"
-                        title="Close"
+                        aria-label={t('Close notifications')}
+                        title={t('Close')}
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -460,7 +488,7 @@ function AppContent({ onLogout }) {
                   </div>
                   {notifications.length === 0 ? (
                     <div className="text-xs text-slate-400 py-4 text-center">
-                      No new notifications
+                      {t('No new notifications')}
                     </div>
                   ) : (
                     <div className="max-h-60 overflow-y-auto space-y-2">
@@ -469,8 +497,8 @@ function AppContent({ onLogout }) {
                           key={n.id}
                           className="p-2 rounded-xl bg-slate-50 border border-slate-100 text-xs"
                         >
-                          <div className="font-semibold text-slate-800">{n.text}</div>
-                          <div className="text-[10px] text-slate-400 mt-0.5">{n.time}</div>
+                          <div className="font-semibold text-slate-800">{t(n.text)}</div>
+                          <div className="text-[10px] text-slate-400 mt-0.5">{t(n.time)}</div>
                         </div>
                       ))}
                     </div>
@@ -482,8 +510,8 @@ function AppContent({ onLogout }) {
             <button
               onClick={handleLogout}
               className="hidden rounded-xl bg-white p-2 text-blue-600 transition hover:bg-blue-50 md:inline-flex"
-              aria-label="Logout"
-              title="Logout"
+              aria-label={t('Logout')}
+              title={t('Logout')}
             >
               <LogOut className="h-4 w-4" />
             </button>
@@ -523,7 +551,7 @@ function AppContent({ onLogout }) {
               className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:bg-slate-800"
             >
               <LogOut className="h-4 w-4" />
-              Logout
+              {t('Logout')}
             </button>
           </div>
         )}
@@ -549,7 +577,7 @@ function AppContent({ onLogout }) {
                     <div className="flex h-[38vh] min-h-[220px] max-h-[320px] flex-col justify-end px-4 pb-6 text-white md:h-auto md:min-h-0 md:max-h-none md:px-0 md:pb-0">
                       <h1 className="text-3xl font-extrabold md:text-4xl">Painter Record</h1>
                       <p className="mt-1 text-sm text-slate-200 md:text-base">
-                        Workers ki haazri aur salary deductions
+                        {t('Workers ki haazri aur salary deductions')}
                       </p>
                     </div>
 
@@ -557,7 +585,7 @@ function AppContent({ onLogout }) {
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <div className="rounded-2xl border border-white/70 bg-white/95 p-4 shadow-sm backdrop-blur-sm">
                         <div className="mb-1 flex items-center justify-between text-xs font-semibold uppercase text-slate-500">
-                          <span>Total Workers</span>
+                          <span>{t('Total Workers')}</span>
                           <Users className="h-4 w-4 text-slate-400" />
                         </div>
                         <div className="text-2xl font-extrabold">{summary.totalWorkers}</div>
@@ -565,7 +593,7 @@ function AppContent({ onLogout }) {
 
                       <div className="rounded-2xl border border-white/70 bg-white/95 p-4 shadow-sm backdrop-blur-sm">
                         <div className="mb-1 flex items-center justify-between text-xs font-semibold uppercase text-slate-500">
-                          <span>Today Present</span>
+                          <span>{t('Today Present')}</span>
                           <CalendarCheck className="h-4 w-4 text-emerald-500" />
                         </div>
                         <div className="text-2xl font-extrabold text-emerald-600">
@@ -581,9 +609,9 @@ function AppContent({ onLogout }) {
                         style={{ borderColor: '#dc2626' }}
                       >
                         <CalendarCheck className="mb-1.5 h-5 w-5 text-blue-600" />
-                        <div className="text-sm font-bold">Mark Today Attendance</div>
+                        <div className="text-sm font-bold">{t('Mark Today Attendance')}</div>
                         <div className="mt-1 text-xs text-slate-500">
-                          Kaun aaya, kaun chutti par hai
+                          {t('Kaun aaya, kaun chutti par hai')}
                         </div>
                       </button>
 
@@ -593,9 +621,9 @@ function AppContent({ onLogout }) {
                         style={{ borderColor: '#dc2626' }}
                       >
                         <Wallet className="mb-1.5 h-5 w-5 text-rose-600" />
-                        <div className="text-sm font-bold">Salary Deduction</div>
+                        <div className="text-sm font-bold">{t('Salary Deduction')}</div>
                         <div className="mt-1 text-xs text-slate-500">
-                          Worker chunein aur salary se deduction karein
+                          {t('Worker chunein aur salary se deduction karein')}
                         </div>
                       </button>
 
@@ -604,9 +632,9 @@ function AppContent({ onLogout }) {
                         className="cursor-pointer rounded-2xl border-[5px] border-blue-600 bg-white/95 p-4 text-left shadow-sm backdrop-blur-sm transition hover:border-blue-700 lg:ml-3"
                       >
                         <IndianRupee className="mb-1.5 h-5 w-5 text-emerald-600" />
-                        <div className="text-sm font-bold">Payment</div>
+                        <div className="text-sm font-bold">{t('Payment')}</div>
                         <div className="mt-1 text-xs text-slate-500">
-                          Worker ko diye gaye paison ka record
+                          {t('Worker ko diye gaye paison ka record')}
                         </div>
                       </button>
 
@@ -615,9 +643,9 @@ function AppContent({ onLogout }) {
                         className="cursor-pointer rounded-2xl border-[5px] border-blue-600 bg-white/95 p-4 text-left shadow-sm backdrop-blur-sm transition hover:border-blue-700"
                       >
                         <Users className="mb-1.5 h-5 w-5 text-emerald-600" />
-                        <div className="text-sm font-bold">Workers List</div>
+                        <div className="text-sm font-bold">{t('Workers List')}</div>
                         <div className="mt-1 text-xs text-slate-500">
-                          Sabhi workers aur unki monthly details
+                          {t('Sabhi workers aur unki monthly details')}
                         </div>
                       </button>
                     </div>
@@ -656,7 +684,7 @@ function AppContent({ onLogout }) {
                         onClick={() => setAttDate(todayISO())}
                         className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-semibold cursor-pointer"
                       >
-                        Today
+                        {t('Today')}
                       </button>
                     </div>
 
@@ -664,7 +692,7 @@ function AppContent({ onLogout }) {
                       onClick={markAllPresent}
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-sm cursor-pointer"
                     >
-                      <CheckCircle2 className="w-4 h-4" /> Mark All Present
+                      <CheckCircle2 className="w-4 h-4" /> {t('Mark All Present')}
                     </button>
                   </div>
 
@@ -695,7 +723,7 @@ function AppContent({ onLogout }) {
                                 {w.name}
                               </button>
                               <div className="text-xs text-slate-500">
-                                {w.role} • {formatINR(w.rate)}/day
+                                {t(w.role)} • {formatINR(w.rate)}/{t('day')}
                               </div>
                             </div>
                           </div>
@@ -709,7 +737,7 @@ function AppContent({ onLogout }) {
                                   : 'bg-white text-slate-700 border-slate-200 hover:bg-emerald-50'
                               }`}
                             >
-                              <CheckCircle2 className="w-3.5 h-3.5" /> Present
+                              <CheckCircle2 className="w-3.5 h-3.5" /> {t('Present')}
                             </button>
 
                             <button
@@ -720,7 +748,7 @@ function AppContent({ onLogout }) {
                                   : 'bg-white text-slate-700 border-slate-200 hover:bg-amber-50'
                               }`}
                             >
-                              <Clock className="w-3.5 h-3.5" /> Half
+                              <Clock className="w-3.5 h-3.5" /> {t('Half')}
                             </button>
 
                             <button
@@ -731,16 +759,16 @@ function AppContent({ onLogout }) {
                                   : 'bg-white text-slate-700 border-slate-200 hover:bg-rose-50'
                               }`}
                             >
-                              <XCircle className="w-3.5 h-3.5" /> Chutti
+                              <XCircle className="w-3.5 h-3.5" /> {t('Chutti')}
                             </button>
 
                             {status && (
                               <button
                                 onClick={() => clearWorkerAttendance(w.id)}
                                 className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer"
-                                title="Clear attendance"
+                                title={t('Clear attendance')}
                               >
-                                Clear
+                                {t('Clear')}
                               </button>
                             )}
                           </div>
@@ -762,13 +790,13 @@ function AppContent({ onLogout }) {
               element={
                 <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
                   <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-                    <h2 className="text-lg font-bold">Manage Workers</h2>
+                    <h2 className="text-lg font-bold">{t('Manage Workers')}</h2>
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => setWorkerEditMode((current) => !current)}
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-blue-200 bg-white hover:bg-blue-50 text-blue-700 text-sm font-semibold cursor-pointer"
                       >
-                        <Edit3 className="w-4 h-4" /> {workerEditMode ? 'Done' : 'Edit'}
+                        <Edit3 className="w-4 h-4" /> {t(workerEditMode ? 'Done' : 'Edit')}
                       </button>
                       <button
                         onClick={() =>
@@ -776,7 +804,7 @@ function AppContent({ onLogout }) {
                         }
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer"
                       >
-                        <Plus className="w-4 h-4" /> Add New Worker
+                        <Plus className="w-4 h-4" /> {t('Add New Worker')}
                       </button>
                     </div>
                   </div>
@@ -797,10 +825,10 @@ function AppContent({ onLogout }) {
                           <div className="text-xs text-slate-500 mb-2">{w.role}</div>
                           <div className="text-xs text-slate-600 flex items-center gap-1.5 mb-1">
                             <Phone className="w-3.5 h-3.5 text-slate-400" />
-                            {w.phone || 'No phone'}
+                            {w.phone || t('No phone')}
                           </div>
                           <div className="text-xs text-slate-600">
-                            Rate: <strong>{formatINR(w.rate)}/day</strong> • Days:{' '}
+                            {t('Rate')}: <strong>{formatINR(w.rate)}/{t('day')}</strong> • {t('Days')}:{' '}
                             <strong>{w.days}</strong>
                           </div>
                         </div>
@@ -811,13 +839,13 @@ function AppContent({ onLogout }) {
                               onClick={() => setWorkerModal({ ...w })}
                               className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold cursor-pointer"
                             >
-                              <Edit3 className="w-3.5 h-3.5" /> Edit
+                              <Edit3 className="w-3.5 h-3.5" /> {t('Edit')}
                             </button>
                             <button
                               onClick={() => deleteWorker(w.id)}
                               className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold cursor-pointer"
                             >
-                              <Trash2 className="w-3.5 h-3.5" /> Remove
+                              <Trash2 className="w-3.5 h-3.5" /> {t('Remove')}
                             </button>
                           </div>
                         )}
@@ -834,7 +862,7 @@ function AppContent({ onLogout }) {
               element={
                 <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
                   <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                    <h2 className="text-lg font-bold">Monthly Attendance Register</h2>
+                    <h2 className="text-lg font-bold">{t('Monthly Attendance Register')}</h2>
                     <input
                       type="month"
                       value={regMonth}
@@ -845,13 +873,13 @@ function AppContent({ onLogout }) {
 
                   <div className="flex flex-wrap gap-2 mb-4 text-xs font-semibold">
                     <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">
-                      P = Present (1)
+                      {t('P = Present (1)')}
                     </span>
                     <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-700">
-                      H = Half Day (0.5)
+                      {t('H = Half Day (0.5)')}
                     </span>
                     <span className="px-2.5 py-1 rounded-full bg-rose-100 text-rose-700">
-                      A = Chutti (0)
+                      {t('A = Chutti (0)')}
                     </span>
                   </div>
 
@@ -859,13 +887,13 @@ function AppContent({ onLogout }) {
                     <table className="w-full text-xs text-center border-collapse">
                       <thead>
                         <tr className="bg-slate-50 border-b border-slate-200">
-                          <th className="py-2 px-2 text-left sticky left-0 bg-slate-50">Worker</th>
+                          <th className="py-2 px-2 text-left sticky left-0 bg-slate-50">{t('Worker')}</th>
                           {Array.from({ length: daysInMonth }, (_, i) => (
                             <th key={i + 1} className="py-2 px-1.5">
                               {i + 1}
                             </th>
                           ))}
-                          <th className="py-2 px-2">Total</th>
+                          <th className="py-2 px-2">{t('Total')}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -930,41 +958,41 @@ function AppContent({ onLogout }) {
               />
               <div>
                 <h2 className="font-extrabold text-white">Painter Record</h2>
-                <p className="text-sm text-blue-50">Thekedar Register</p>
+                <p className="text-sm text-blue-50">{t('Thekedar Register')}</p>
               </div>
             </div>
             <p className="max-w-xs text-sm leading-6 text-blue-50">
-              Workers ki attendance, salary deductions aur payments ka hisaab ek jagah.
+              {t('Workers ki attendance, salary deductions aur payments ka hisaab ek jagah.')}
             </p>
             <div className="mt-4 flex items-center gap-3">
               <NavLink
                 to="/attendance"
-                aria-label="Daily Attendance"
-                title="Daily Attendance"
+                aria-label={t('Daily Attendance')}
+                title={t('Daily Attendance')}
                 className="grid h-10 w-10 place-items-center rounded-full bg-blue-600 text-white transition hover:bg-white hover:text-blue-600"
               >
                 <CalendarCheck className="h-4 w-4" />
               </NavLink>
               <NavLink
                 to="/deductions"
-                aria-label="Salary Deduction"
-                title="Salary Deduction"
+                aria-label={t('Salary Deduction')}
+                title={t('Salary Deduction')}
                 className="grid h-10 w-10 place-items-center rounded-full bg-blue-600 text-white transition hover:bg-white hover:text-blue-600"
               >
                 <Wallet className="h-4 w-4" />
               </NavLink>
               <NavLink
                 to="/payments"
-                aria-label="Payment"
-                title="Payment"
+                aria-label={t('Payment')}
+                title={t('Payment')}
                 className="grid h-10 w-10 place-items-center rounded-full bg-blue-600 text-white transition hover:bg-white hover:text-blue-600"
               >
                 <IndianRupee className="h-4 w-4" />
               </NavLink>
               <NavLink
                 to="/workers"
-                aria-label="Workers List"
-                title="Workers List"
+                aria-label={t('Workers List')}
+                title={t('Workers List')}
                 className="grid h-10 w-10 place-items-center rounded-full bg-blue-600 text-white transition hover:bg-white hover:text-blue-600"
               >
                 <Users className="h-4 w-4" />
@@ -980,7 +1008,7 @@ function AppContent({ onLogout }) {
           <div className="bg-white rounded-2xl w-full max-w-md p-6 shadow-xl">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-bold">
-                {workerModal.id ? 'Edit Worker' : 'Add Worker'}
+                {t(workerModal.id ? 'Edit Worker' : 'Add Worker')}
               </h3>
               <button
                 onClick={() => setWorkerModal(null)}
@@ -992,20 +1020,20 @@ function AppContent({ onLogout }) {
             <form onSubmit={saveWorker} className="space-y-3.5">
               <div>
                 <label className="block text-xs font-semibold text-slate-500 mb-1">
-                  Worker Name *
+                  {t('Worker Name *')}
                 </label>
                 <input
                   required
                   value={workerModal.name}
                   onChange={(e) => setWorkerModal({ ...workerModal, name: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
-                  placeholder="e.g., Ramesh Kumar"
+                  placeholder={t('e.g., Ramesh Kumar')}
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-500 mb-1">
-                    Phone
+                    {t('Phone')}
                   </label>
                   <input
                     value={workerModal.phone}
@@ -1016,7 +1044,7 @@ function AppContent({ onLogout }) {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-500 mb-1">
-                    Daily Rate (₹) *
+                    {t('Daily Rate (₹) *')}
                   </label>
                   <input
                     type="number"
@@ -1029,13 +1057,13 @@ function AppContent({ onLogout }) {
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-500 mb-1">
-                  Work Type
+                  {t('Work Type')}
                 </label>
                 <input
                   value={workerModal.role}
                   onChange={(e) => setWorkerModal({ ...workerModal, role: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
-                  placeholder="Wall Painter, Putty, Primer"
+                  placeholder={t('Wall Painter, Putty, Primer')}
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
@@ -1044,13 +1072,13 @@ function AppContent({ onLogout }) {
                   onClick={() => setWorkerModal(null)}
                   className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold cursor-pointer"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold cursor-pointer"
                 >
-                  Save Worker
+                  {t('Save Worker')}
                 </button>
               </div>
             </form>
@@ -1069,8 +1097,10 @@ function AppContent({ onLogout }) {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <AuthGate>{(logout) => <AppContent onLogout={logout} />}</AuthGate>
-    </BrowserRouter>
+    <LanguageProvider>
+      <BrowserRouter>
+        <AuthGate>{(logout) => <AppContent onLogout={logout} />}</AuthGate>
+      </BrowserRouter>
+    </LanguageProvider>
   );
 }
