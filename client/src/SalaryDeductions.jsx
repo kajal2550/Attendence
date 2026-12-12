@@ -104,8 +104,8 @@ export default function SalaryDeductions() {
   const deleteDeduction = async (deduction) => {
     const confirmation =
       language === 'hi'
-        ? `${deduction.worker_name} की ${formatINR(deduction.amount)} कटौती हटाएँ?`
-        : `Delete ${formatINR(deduction.amount)} deduction for ${deduction.worker_name}?`;
+        ? `${t(deduction.worker_name)} की ${formatINR(deduction.amount)} कटौती हटाएँ?`
+        : `Delete ${formatINR(deduction.amount)} deduction for ${t(deduction.worker_name)}?`;
     if (!confirm(confirmation)) {
       return;
     }
@@ -180,7 +180,7 @@ export default function SalaryDeductions() {
                 >
                   {workers.map((worker) => (
                     <option key={worker.id} value={worker.id}>
-                      {worker.name}
+                      {t(worker.name)}
                     </option>
                   ))}
                 </select>
@@ -254,7 +254,7 @@ export default function SalaryDeductions() {
               >
                 {workers.map((worker) => (
                   <option key={worker.id} value={worker.id}>
-                    {worker.name}
+                    {t(worker.name)}
                   </option>
                 ))}
               </select>
@@ -271,8 +271,8 @@ export default function SalaryDeductions() {
           <p className="py-6 text-center text-sm text-slate-500">
             {selectedWorker
               ? language === 'hi'
-                ? `${selectedWorker.name} की कटौती का कोई रिकॉर्ड नहीं है।`
-                : `No deduction records for ${selectedWorker.name}.`
+                ? `${t(selectedWorker.name)} की कटौती का कोई रिकॉर्ड नहीं है।`
+                : `No deduction records for ${t(selectedWorker.name)}.`
               : t('Abhi koi deduction record nahi hai.')}
           </p>
         ) : (
@@ -290,7 +290,7 @@ export default function SalaryDeductions() {
               <tbody>
                 {visibleDeductions.map((deduction) => (
                   <tr key={deduction.id} className="border-b border-slate-100 last:border-0">
-                    <td className="px-3 py-3 font-semibold">{deduction.worker_name}</td>
+                    <td className="px-3 py-3 font-semibold">{t(deduction.worker_name)}</td>
                     <td className="px-3 py-3">{deduction.date}</td>
                     <td className="px-3 py-3">{deduction.note || '—'}</td>
                     <td className="px-3 py-3 text-right font-bold text-rose-700">
@@ -301,7 +301,7 @@ export default function SalaryDeductions() {
                         type="button"
                         onClick={() => deleteDeduction(deduction)}
                         className="rounded-lg p-2 text-rose-600 hover:bg-rose-50"
-                        aria-label={`${t('Delete deduction')}: ${deduction.worker_name}`}
+                        aria-label={`${t('Delete deduction')}: ${t(deduction.worker_name)}`}
                         title={t('Delete deduction')}
                       >
                         <Trash2 className="h-4 w-4" />

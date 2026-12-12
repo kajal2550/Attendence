@@ -144,7 +144,7 @@ export default function WorkerDetail() {
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div>
-            <h1 className="text-2xl font-extrabold">{worker.name}</h1>
+            <h1 className="text-2xl font-extrabold">{t(worker.name)}</h1>
             <div className="text-xs text-slate-500 flex items-center gap-3">
               <span>{t(worker.role)}</span>
               <span>• {formatINR(worker.rate)}/{t('day')}</span>

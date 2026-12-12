@@ -240,8 +240,8 @@ export default function Payments() {
   const deletePayment = async (payment) => {
     const confirmation =
       language === 'hi'
-        ? `${payment.worker_name} का ${formatINR(payment.amount)} भुगतान रिकॉर्ड हटाएँ?`
-        : `Delete ${payment.worker_name}'s ${formatINR(payment.amount)} payment record?`;
+        ? `${t(payment.worker_name)} का ${formatINR(payment.amount)} भुगतान रिकॉर्ड हटाएँ?`
+        : `Delete ${t(payment.worker_name)}'s ${formatINR(payment.amount)} payment record?`;
     if (!confirm(confirmation)) {
       return;
     }
@@ -325,7 +325,7 @@ export default function Payments() {
                 >
                   {workers.map((worker) => (
                     <option key={worker.id} value={worker.id}>
-                      {worker.name}
+                      {t(worker.name)}
                     </option>
                   ))}
                 </select>
@@ -533,7 +533,7 @@ export default function Payments() {
               >
                 {workers.map((worker) => (
                   <option key={worker.id} value={worker.id}>
-                    {worker.name}
+                    {t(worker.name)}
                   </option>
                 ))}
               </select>
@@ -548,8 +548,8 @@ export default function Payments() {
           <p className="py-6 text-center text-sm text-slate-500">
             {selectedWorker
               ? language === 'hi'
-                ? `${selectedWorker.name} का कोई भुगतान रिकॉर्ड नहीं है।`
-                : `No payment records for ${selectedWorker.name}.`
+                ? `${t(selectedWorker.name)} का कोई भुगतान रिकॉर्ड नहीं है।`
+                : `No payment records for ${t(selectedWorker.name)}.`
               : t('Abhi koi payment record nahi hai.')}
           </p>
         ) : (
@@ -566,7 +566,7 @@ export default function Payments() {
               <tbody>
                 {visiblePayments.map((payment) => (
                   <tr key={payment.id} className="border-b border-slate-100 last:border-0">
-                    <td className="px-3 py-3 font-semibold">{payment.worker_name}</td>
+                    <td className="px-3 py-3 font-semibold">{t(payment.worker_name)}</td>
                     <td className="px-3 py-3">
                       <div>{payment.date}</div>
                       {payment.period_start_date && payment.period_end_date && (
@@ -583,7 +583,7 @@ export default function Payments() {
                         type="button"
                         onClick={() => deletePayment(payment)}
                         className="rounded-lg p-2 text-rose-600 hover:bg-rose-50"
-                        aria-label={`${t('Delete payment')}: ${payment.worker_name}`}
+                        aria-label={`${t('Delete payment')}: ${t(payment.worker_name)}`}
                         title={t('Delete payment')}
                       >
                         <Trash2 className="h-4 w-4" />

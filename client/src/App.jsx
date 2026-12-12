@@ -271,11 +271,12 @@ function AppContent({ onLogout }) {
         fetchSummary(),
       ]);
       const w = summary.workers.find((x) => x.id === worker_id);
+      const workerName = t(w?.name || 'Worker');
       const label = t(status === 'P' ? 'Present' : status === 'H' ? 'Half' : 'Chutti');
       showToast(
         language === 'hi'
-          ? `${w ? w.name : 'मज़दूर'}: ${label} दर्ज (${attDate})`
-          : `${w ? w.name : 'Worker'}: ${label} saved (${attDate})`
+          ? `${workerName}: ${label} दर्ज (${attDate})`
+          : `${workerName}: ${label} saved (${attDate})`
       );
     } catch (error) {
       showToast(error.message || (language === 'hi' ? 'हाज़िरी सेव नहीं हुई।' : 'Could not save attendance.'));
@@ -720,7 +721,7 @@ function AppContent({ onLogout }) {
                                 onClick={() => navigate(`/worker/${w.id}`)}
                                 className="font-bold text-slate-900 hover:text-blue-600 hover:underline text-left cursor-pointer"
                               >
-                                {w.name}
+                                {t(w.name)}
                               </button>
                               <div className="text-xs text-slate-500">
                                 {t(w.role)} • {formatINR(w.rate)}/{t('day')}
@@ -820,7 +821,7 @@ function AppContent({ onLogout }) {
                             onClick={() => navigate(`/worker/${w.id}`)}
                             className="font-bold text-base hover:text-blue-600 hover:underline text-left cursor-pointer"
                           >
-                            {w.name}
+                            {t(w.name)}
                           </button>
                           <div className="text-xs text-slate-500 mb-2">{w.role}</div>
                           <div className="text-xs text-slate-600 flex items-center gap-1.5 mb-1">
@@ -902,7 +903,7 @@ function AppContent({ onLogout }) {
                           return (
                             <tr key={w.id} className="border-b border-slate-100">
                               <td className="py-2 px-2 text-left font-semibold sticky left-0 bg-white whitespace-nowrap">
-                                {w.name}
+                                {t(w.name)}
                               </td>
                               {Array.from({ length: daysInMonth }, (_, i) => {
                                 const dStr = `${regMonth}-${String(i + 1).padStart(2, '0')}`;
