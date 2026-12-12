@@ -129,7 +129,11 @@ export default function WorkerDetail() {
   }
 
   // Compute summary for the selected year
-  const yearRecords = records.filter((r) => r.date.startsWith(`${year}-`));
+  const yearRecords = records.filter(
+    (record) =>
+      record.date.startsWith(`${year}-`) ||
+      (year === 2027 && record.date.startsWith('2026-12-'))
+  );
   const presentCount = yearRecords.filter((r) => r.status === 'P').length;
   const halfCount = yearRecords.filter((r) => r.status === 'H').length;
   const absentCount = yearRecords.filter((r) => r.status === 'A').length;
