@@ -6,6 +6,7 @@ import {
   NavLink,
   Navigate,
   useNavigate,
+  useLocation,
 } from 'react-router-dom';
 import {
   Paintbrush,
@@ -178,6 +179,7 @@ function AuthGate({ children }) {
 
 function AppContent({ onLogout }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const [summary, setSummary] = useState({
@@ -339,7 +341,7 @@ function AppContent({ onLogout }) {
     >
       {/* Top Navbar (Hero Blue) */}
       <header className="bg-blue-600 text-white sticky top-0 z-40 shadow-md">
-        <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
+        <div className="w-full mx-auto px-4 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-blue-600 grid place-items-center shadow">
               <Paintbrush className="w-5 h-5" />
@@ -550,17 +552,6 @@ function AppContent({ onLogout }) {
                       </button>
 
                       <button
-                        onClick={() => navigate('/workers')}
-                        className="cursor-pointer rounded-2xl border-[5px] border-blue-600 bg-white/95 p-4 text-left shadow-sm backdrop-blur-sm transition hover:border-blue-700"
-                      >
-                        <Users className="mb-1.5 h-5 w-5 text-emerald-600" />
-                        <div className="text-sm font-bold">Workers List</div>
-                        <div className="mt-1 text-xs text-slate-500">
-                          Sabhi workers aur unki monthly details
-                        </div>
-                      </button>
-
-                      <button
                         onClick={() => navigate('/deductions')}
                         className="cursor-pointer rounded-2xl border-[5px] border-blue-600 bg-white/95 p-4 text-left shadow-sm backdrop-blur-sm transition hover:border-blue-700"
                       >
@@ -579,6 +570,17 @@ function AppContent({ onLogout }) {
                         <div className="text-sm font-bold">Payment</div>
                         <div className="mt-1 text-xs text-slate-500">
                           Worker ko diye gaye paison ka record
+                        </div>
+                      </button>
+
+                      <button
+                        onClick={() => navigate('/workers')}
+                        className="cursor-pointer rounded-2xl border-[5px] border-blue-600 bg-white/95 p-4 text-left shadow-sm backdrop-blur-sm transition hover:border-blue-700"
+                      >
+                        <Users className="mb-1.5 h-5 w-5 text-emerald-600" />
+                        <div className="text-sm font-bold">Workers List</div>
+                        <div className="mt-1 text-xs text-slate-500">
+                          Sabhi workers aur unki monthly details
                         </div>
                       </button>
                     </div>
@@ -874,6 +876,10 @@ function AppContent({ onLogout }) {
         </main>
       </div>
 
+      {location.pathname === '/' && (
+        <div className="h-10 w-full shrink-0 bg-white" aria-hidden="true" />
+      )}
+
       <footer className="shrink-0 border-t-4 border-blue-600 bg-blue-500 text-white">
         <div className="mx-auto max-w-6xl px-5 py-6 sm:py-8">
           <div className="max-w-sm">
@@ -903,14 +909,6 @@ function AppContent({ onLogout }) {
                 <CalendarCheck className="h-4 w-4" />
               </NavLink>
               <NavLink
-                to="/workers"
-                aria-label="Workers List"
-                title="Workers List"
-                className="grid h-10 w-10 place-items-center rounded-full bg-blue-600 text-white transition hover:bg-white hover:text-blue-600"
-              >
-                <Users className="h-4 w-4" />
-              </NavLink>
-              <NavLink
                 to="/deductions"
                 aria-label="Salary Deduction"
                 title="Salary Deduction"
@@ -925,6 +923,14 @@ function AppContent({ onLogout }) {
                 className="grid h-10 w-10 place-items-center rounded-full bg-blue-600 text-white transition hover:bg-white hover:text-blue-600"
               >
                 <IndianRupee className="h-4 w-4" />
+              </NavLink>
+              <NavLink
+                to="/workers"
+                aria-label="Workers List"
+                title="Workers List"
+                className="grid h-10 w-10 place-items-center rounded-full bg-blue-600 text-white transition hover:bg-white hover:text-blue-600"
+              >
+                <Users className="h-4 w-4" />
               </NavLink>
             </div>
           </div>
