@@ -543,6 +543,7 @@ function AppContent({ onLogout }) {
                       <button
                         onClick={() => navigate('/attendance')}
                         className="cursor-pointer rounded-2xl border-[5px] border-red-600 bg-white/95 p-4 text-left shadow-sm backdrop-blur-sm transition hover:border-red-700"
+                        style={{ borderColor: '#dc2626' }}
                       >
                         <CalendarCheck className="mb-1.5 h-5 w-5 text-blue-600" />
                         <div className="text-sm font-bold">Mark Today Attendance</div>
@@ -554,6 +555,7 @@ function AppContent({ onLogout }) {
                       <button
                         onClick={() => navigate('/deductions')}
                         className="cursor-pointer rounded-2xl border-[5px] border-red-600 bg-white/95 p-4 text-left shadow-sm backdrop-blur-sm transition hover:border-red-700"
+                        style={{ borderColor: '#dc2626' }}
                       >
                         <Wallet className="mb-1.5 h-5 w-5 text-rose-600" />
                         <div className="text-sm font-bold">Salary Deduction</div>
