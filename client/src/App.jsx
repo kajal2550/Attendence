@@ -253,47 +253,82 @@ function AppContent({ onLogout }) {
   }, [regMonth, fetchMonthRegister]);
 
   const setWorkerAttendance = async (worker_id, status) => {
-    setAttendanceMap((prev) => ({ ...prev, [worker_id]: status }));
-    await fetch('/api/attendance', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ worker_id, date: attDate, status }),
-    });
-    const w = summary.workers.find((x) => x.id === worker_id);
-    const label = status === 'P' ? 'Present' : status === 'H' ? 'Half Day' : 'Chutti';
-    addNotif(`${w ? w.name : 'Worker'} marked ${label} (${attDate})`);
-    fetchSummary();
+    try {
+      const res = await fetch('/api/attendance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ worker_id, date: attDate, status }),
+      });
+      const result = await res.json();
+      if (!res.ok) throw new Error(result.error || 'Attendance save nahi hui.');
+
+      await Promise.all([
+        fetchAttendance(attDate),
+        fetchMonthRegister(attDate.slice(0, 7)),
+        fetchSummary(),
+      ]);
+      const w = summary.workers.find((x) => x.id === worker_id);
+      const label = status === 'P' ? 'Present' : status === 'H' ? 'Half Day' : 'Chutti';
+      showToast(`${w ? w.name : 'Worker'}: ${label} saved (${attDate})`);
+    } catch (error) {
+      showToast(error.message || 'Attendance save nahi hui.');
+      await fetchAttendance(attDate);
+    }
   };
 
   const clearWorkerAttendance = async (worker_id) => {
-    setAttendanceMap((prev) => {
-      const next = { ...prev };
-      delete next[worker_id];
-      return next;
-    });
-    await fetch('/api/attendance', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ worker_id, date: attDate }),
-    });
-    fetchSummary();
+    try {
+      const res = await fetch('/api/attendance', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ worker_id, date: attDate }),
+      });
+      const result = await res.json();
+      if (!res.ok) throw new Error(result.error || 'Attendance clear nahi hui.');
+
+      await Promise.all([
+        fetchAttendance(attDate),
+        fetchMonthRegister(attDate.slice(0, 7)),
+        fetchSummary(),
+      ]);
+      showToast('Attendance clear ho gayi.');
+    } catch (error) {
+      showToast(error.message || 'Attendance clear nahi hui.');
+      await fetchAttendance(attDate);
+    }
   };
 
   const markAllPresent = async () => {
-    await fetch('/api/attendance/mark-all', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ date: attDate, status: 'P' }),
-    });
-    fetchAttendance(attDate);
-    fetchSummary();
-    showToast('Sabhi workers Present mark ho gaye!');
+    try {
+      const res = await fetch('/api/attendance/mark-all', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date: attDate, status: 'P' }),
+      });
+      const result = await res.json();
+      if (!res.ok) throw new Error(result.error || 'Mark all fail hua.');
+
+      await Promise.all([
+        fetchAttendance(attDate),
+        fetchMonthRegister(attDate.slice(0, 7)),
+        fetchSummary(),
+      ]);
+      showToast('Sabhi workers Present mark ho gaye!');
+    } catch (error) {
+      showToast(error.message || 'Mark all fail hua.');
+      await fetchAttendance(attDate);
+    }
   };
 
   const shiftDay = (delta) => {
-    const d = new Date(attDate);
+    const d = new Date(`${attDate}T12:00:00`);
     d.setDate(d.getDate() + delta);
-    setAttDate(d.toISOString().slice(0, 10));
+    const shiftedDate = [
+      d.getFullYear(),
+      String(d.getMonth() + 1).padStart(2, '0'),
+      String(d.getDate()).padStart(2, '0'),
+    ].join('-');
+    setAttDate(shiftedDate);
   };
 
   const saveWorker = async (e) => {
