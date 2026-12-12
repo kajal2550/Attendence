@@ -106,7 +106,7 @@ export default function WorkerDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [data, setData] = useState(null);
-  const [year, setYear] = useState(() => new Date().getFullYear());
+  const [year, setYear] = useState(2027);
 
   useEffect(() => {
     fetch(`/api/workers/${id}/attendance`)
@@ -163,8 +163,9 @@ export default function WorkerDetail() {
         {/* Year Switcher */}
         <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-sm">
           <button
-            onClick={() => setYear((y) => y - 1)}
-            className="p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer"
+            onClick={() => setYear((y) => Math.max(2027, y - 1))}
+            disabled={year <= 2027}
+            className="p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
