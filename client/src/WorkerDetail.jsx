@@ -106,7 +106,7 @@ export default function WorkerDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [data, setData] = useState(null);
-  const [year, setYear] = useState(2027);
+  const [year, setYear] = useState(() => new Date().getFullYear());
 
   useEffect(() => {
     fetch(`/api/workers/${id}/attendance`)
